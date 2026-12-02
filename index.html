@@ -538,6 +538,26 @@ function vsHtml(b){
   }
   return h;
 }
+
+/* ===== তিন কূল: কুরআনের তথ্য থেকে (বইয়ে ছাপা হয়নি) ===== */
+function qulHtml(){
+  var names = ['সূরা ইখলাস', 'সূরা ফালাক্ব', 'সূরা নাস'];
+  var nums = [112, 113, 114], ends = [4, 5, 6], h = '';
+  for(var i = 0; i < 3; i++){
+    h += '<h3 style="margin-top:16px;font-size:16px;font-weight:800">' + names[i] + ' (' + bn(nums[i]) + ')</h3>';
+    h += vsHtml({s: nums[i], f: 1, t: ends[i], bis: true});
+  }
+  return h;
+}
+function qulArText(){
+  var o = [];
+  [[112,4],[113,5],[114,6]].forEach(function(p){
+    o.push(BIS);
+    var d = Q[String(p[0])] || {};
+    for(var v = 1; v <= p[1]; v++){ if(d[String(v)]) o.push(d[String(v)].a + ' \uFD3F' + ar9(v) + '\uFD3E'); }
+  });
+  return o.join('\n\n');
+}
 function blk(b, onlyAr){
   var k = b.k, t = b.t;
   if(onlyAr && AROK.indexOf(k) < 0) return '';
@@ -634,7 +654,8 @@ function reader(){
     h += '<div class="times">' + (e.when==='m' ? 'সকালে' : 'সন্ধ্যায়') + ' • ' + tm + (z.n===22 ? ' (প্রতিটি)' : '') + '</div>';
     if(z.n===2){
       h += '<div class="inst">' + esc(z.inst) + '</div>' +
-        '<div class="note">বইয়ে তিনটি সূরার আরবি পাঠ ছাপা হয়নি — তাই এখানে শুধু নির্দেশনাটাই দেওয়া হলো।</div>';
+        '<div class="note">বইয়ে জায়গার জন্য তিনটি সূরার পাঠ ছাপা হয়নি — কুরআন থেকে এখানে দেওয়া হলো, যাতে পড়তে সুবিধা হয়।</div>' +
+        qulHtml();
     } else if(z.subs){
       z.subs.forEach(function(s, i){
         h += '<div class="subcnt"><h4>' + esc(['সুবহানাল্লাহ','আলহামদুলিল্লাহ','আল্লাহু আকবর'][i]) + ' — ১০০ বার</h4>' +
@@ -714,6 +735,7 @@ function copyText(txt, okMsg){
 }
 function shareApp(){
   menuOpen = false;
+  keepScroll = true;
   var data = {title:'আমল \u2014 সকাল-সন্ধ্যা ও ঘুমের যিকর', text:'সকাল-সন্ধ্যার আযকার ও ঘুমের আমল \u2014 শায়খ আহমাদুল্লাহ হাফি.-এর বই অনুযায়ী', url:SHARE_URL};
   try{
     if(navigator.share){ navigator.share(data).catch(function(){}); render(); return; }
@@ -739,7 +761,10 @@ function wakeSync(){
   }catch(e){}
 }
 document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible') wakeSync(); });
+var keepScroll = false;
 function render(){
+  var y = keepScroll ? window.scrollY : 0;
+  keepScroll = false;
   theme();
   if(view==='home') home();
   else if(view==='azkar') azkar();
@@ -750,14 +775,14 @@ function render(){
   else if(view==='bookmarks'){ bookmarks(); }
   else if(view==='profile') profile();
   else home();
-  window.scrollTo(0,0);
+  window.scrollTo(0, y);
   wakeSync();
 }
 function openEntry(list, idx){
   go('read', {list:list, idx:idx});
 }
 document.getElementById('app').addEventListener('click', function(ev){
-  if(menuOpen && !ev.target.closest('.menu') && !ev.target.closest('[data-a="menu"]')){ menuOpen = false; render(); return; }
+  if(menuOpen && !ev.target.closest('.menu') && !ev.target.closest('[data-a="menu"]')){ menuOpen = false; keepScroll = true; render(); return; }
   var t = ev.target.closest('[data-nav],[data-go],[data-sec],[data-seg],[data-chap],[data-idx],[data-a],[data-cfg]');
   if(!t) return;
   if(t.hasAttribute('data-nav')){
@@ -794,27 +819,28 @@ document.getElementById('app').addEventListener('click', function(ev){
     var k = t.getAttribute('data-cfg'), v = parseInt(t.getAttribute('data-v'), 10);
     if(k==='sz') cfg.sz = Math.max(0, Math.min(3, cfg.sz + v));
     else cfg[k] = v;
-    save(); render();
+    save(); keepScroll = true; render();
     return;
   }
   if(t.hasAttribute('data-a')){
     var a = t.getAttribute('data-a');
     if(a==='back'){ back(); return; }
     if(a==='search'){ go('search'); return; }
-    if(a==='set'){ setOpen = !setOpen; render(); return; }
-    if(a==='menu'){ menuOpen = !menuOpen; render(); return; }
+    if(a==='set'){ setOpen = !setOpen; keepScroll = true; render(); return; }
+    if(a==='menu'){ menuOpen = !menuOpen; keepScroll = true; render(); return; }
     if(a==='share'){ shareApp(); return; }
     if(a==='fav' && view==='read'){
       var e = curList[cur], key = entryKey(e);
       if(fav[key]) delete fav[key]; else fav[key] = 1;
-      save(); render(); return;
+      save(); keepScroll = true; render(); return;
     }
     if(a==='copy' && view==='read'){
       var e2 = curList[cur];
       if(e2.kind==='z'){
         var f = zform(e2.z, e2.when);
         var txt = f.ar || '';
-        if(e2.z.subs) txt = e2.z.subs.map(function(s){ return s.ar; }).join('\n');
+        if(e2.z.n===2) txt = qulArText();
+        else if(e2.z.subs) txt = e2.z.subs.map(function(s){ return s.ar; }).join('\n');
         copyAr(txt, entryTitle(e2));
       } else {
         copyAr(arText(e2.it), entryTitle(e2));
@@ -826,7 +852,7 @@ document.getElementById('app').addEventListener('click', function(ev){
     if(a==='done' && view==='read'){
       var e3 = curList[cur];
       setDone(e3, !done[entryKey(e3)]);
-      render(); return;
+      keepScroll = true; render(); return;
     }
     if((a==='cnt' || a==='cnt10') && view==='read'){
       var e4 = curList[cur], i = parseInt(t.getAttribute('data-i') || '0', 10);
@@ -834,13 +860,13 @@ document.getElementById('app').addEventListener('click', function(ev){
       var add = (a==='cnt10') ? 10 : 1;
       cnt[k4] = Math.min(ts[i][1], (cnt[k4] || 0) + add);
       if(isDone(e4)) setDone(e4, true);
-      save(); render(); return;
+      save(); keepScroll = true; render(); return;
     }
     if(a==='cntreset' && view==='read'){
       var e5 = curList[cur];
       targets(e5).forEach(function(tp, i){ cnt[ckey(e5, i)] = 0; });
       delete done[entryKey(e5)];
-      save(); render(); return;
+      save(); keepScroll = true; render(); return;
     }
     if(a==='resetday'){
       if(confirm('আজকের সব অগ্রগতি মুছে ফেলতে চান?')){ done = {}; cnt = {}; save(); render(); }
