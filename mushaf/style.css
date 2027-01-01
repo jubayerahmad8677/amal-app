@@ -223,3 +223,27 @@ body{background:#f2f7f2}
 .ayah-trans{background:none;padding:0;margin-top:14px;font-size:18px}
 .trans-source{color:#0a5c36;font-weight:700;margin:8px 0 0;font-size:14px}
 @media(max-width:560px){.hero h1{font-size:36px}.surah-head h1{font-size:30px}.lr-go{display:none}.home-tabs .tab{padding:9px 18px}}
+
+/* পিসি ও মোবাইল দুটোতেই সুন্দর */
+.side-list{display:none}
+@media(min-width:1024px){
+  .read-wrap{max-width:1280px}
+  .read-layout{display:grid;grid-template-columns:250px 1fr;gap:20px;align-items:start}
+  .side-list{display:block;position:sticky;top:14px;background:#fff;border:1px solid #dfe9df;border-radius:16px;padding:14px;max-height:calc(100dvh - 28px);overflow-y:auto}
+  .side-list h3{margin:6px 0 8px;color:#0a5c36;font-size:16px}
+  .side-surahs{display:grid;gap:2px;max-height:52dvh;overflow-y:auto}
+  .side-surahs a{padding:7px 10px;border-radius:8px;text-decoration:none;color:var(--text);font-weight:600}
+  .side-surahs a:hover{background:#eef6ef}
+  .side-surahs a.on{background:#dff0e2;color:#0a5c36}
+  .side-ayahs{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+  .side-ayahs a{text-align:center;padding:7px 0;border:1px solid #dfe9df;border-radius:8px;text-decoration:none;color:#0a5c36;font-weight:700}
+  .side-ayahs a:hover{background:#dff0e2}
+  .hero h1{font-size:54px}
+  .surah-head h1{font-size:42px}
+}
+@media(max-width:560px){
+  .surah-grid{grid-template-columns:1fr}
+  .read-layout{display:block}
+  .mode-bar .mode-toggle{width:100%;display:flex}
+  .mode-bar .mode-toggle .tab{flex:1}
+}

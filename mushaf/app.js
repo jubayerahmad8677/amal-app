@@ -343,11 +343,23 @@ async function renderSurah(n, params) {
     <div id="jump-slot" hidden>${smartNavHtml(n)}</div>
     <div id="intro-slot" hidden>${introHtml()}</div>
     <p class="hint small-hint">শব্দে টিপ দিলে অর্থ-অভিধান, আয়াত নম্বরে টিপ দিলে অনুবাদ-তাফসীর খুলবে।</p>
+    <div class="read-layout">
+      <aside class="side-list" aria-label="সূরা ও আয়াত তালিকা">
+        <h3>সূরা</h3>
+        <div class="side-surahs">${META.surahs.map((x) =>
+          `<a class="${x.n === n ? "on" : ""}" href="#/surah/${x.n}">${bnNum(x.n)}. ${esc(x.bn)}</a>`).join("")}</div>
+        <h3>আয়াত</h3>
+        <div class="side-ayahs">${data.ayahs.map((a) =>
+          `<a href="#/surah/${n}?ayah=${a.n}">${bnNum(a.n)}</a>`).join("")}</div>
+      </aside>
+      <div class="read-main">
     <div class="read-grid">
       <div id="sheets" style="--mushaf-size:${state.fontSize || 30}px">${sheetsHtml()}</div>
       <div id="panel-slot"></div>
     </div>
     ${prevNextHtml(n)}
+      </div>
+    </div>
   </main>${bottomNav("read")}`;
   bindSmartNav(n);
   document.getElementById("jump-open-btn").addEventListener("click", () => {
