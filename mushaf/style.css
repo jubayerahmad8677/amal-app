@@ -270,3 +270,10 @@ body{background:#f2f7f2}
   html.panel-open,html.panel-open body{overflow:hidden}
   .panel{height:min(78dvh,78svh)}
 }
+
+/* পিসিতে শব্দ-প্যানেল পর্দার ভেতরে স্থির: ঘরটা পুরো উচ্চতা নেবে,
+   প্যানেল মাথা-ট্যাবসহ উপরে আটকে থাকবে, কেটে যাবে না */
+@media(min-width:1024px){
+  #panel-slot{align-self:stretch;min-height:0}
+  .panel{position:sticky;top:16px;height:calc(100dvh - 32px);max-height:calc(100dvh - 32px)}
+}
