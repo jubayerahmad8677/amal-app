@@ -307,39 +307,39 @@ async function renderSurah(n, params) {
   const pages = meta.pages;
   const pageText = pages.length > 1 ? `${bnNum(pages[0])}–${bnNum(pages[pages.length - 1])}` : bnNum(pages[0]);
   $app.innerHTML = `
-  <div class="mode-bar">
-    <div class="mode-toggle" role="group" aria-label="পড়ার ধাঁচ">
+  <header class="surah-head compact">
+    <a class="pill-link dark" href="#/" aria-label="সূরা বেছে নিন">‹ সূরা</a>
+    <h1 class="compact-title">সূরা ${esc(meta.bn)} <span class="compact-ar arabic" dir="rtl">${esc(meta.ar.replace("سُورَةُ ", ""))}</span></h1>
+    <div class="mode-toggle compact-mode" role="group" aria-label="পড়ার ধাঁচ">
       <button class="tab ${state.readMode === "ayah" ? "on" : ""}" data-readmode="ayah">অনুবাদ</button>
       <button class="tab ${state.readMode !== "ayah" ? "on" : ""}" data-readmode="tilawat">তেলাওয়াত</button>
     </div>
-  </div>
-  <header class="surah-head">
-    <div class="head-row"><a class="pill-link dark" href="#/">‹ সূরা বেছে নিন</a><span class="spacer"></span>
-    <a class="pill-link dark gold" href="#/revision">রিভিশন (${bnNum(state.marks.length)})</a></div>
-    <p class="surah-ar arabic" dir="rtl">${esc(meta.ar.replace("سُورَةُ ", ""))}</p>
-    <h1>সূরা ${esc(meta.bn)}</h1>
-    <p class="surah-meaning">${esc(meta.meaning)}</p>
-    <div class="chips center">
-      <span class="info-chip">${esc(meta.revelation)}</span>
-      <span class="info-chip">${bnNum(meta.ayahCount)} আয়াত</span>
-      <span class="info-chip">পারা ${esc(String(meta.para).replace(/\d/g, (d) => BN[+d]))}</span>
-      <span class="info-chip">পৃষ্ঠা ${pageText}</span>
-    </div>
+    <button class="btn menu-btn" id="menu-btn" aria-expanded="false">আরও ▾</button>
   </header>
   <main class="wrap read-wrap">
-    <div class="read-controls">
-      <div class="more-row">
-        <button class="btn" id="intro-open-btn">সূরা পরিচিতি</button>
-        <button class="btn" id="jump-open-btn">আয়াত / পৃষ্ঠা / পারায় যান</button>
+    <div id="menu-slot" hidden>
+      <div class="chips center">
+        <span class="info-chip">${esc(meta.meaning)}</span>
+        <span class="info-chip">${esc(meta.revelation)}</span>
+        <span class="info-chip">${bnNum(meta.ayahCount)} আয়াত</span>
+        <span class="info-chip">পারা ${esc(String(meta.para).replace(/\d/g, (d) => BN[+d]))}</span>
+        <span class="info-chip">পৃষ্ঠা ${pageText}</span>
       </div>
-      <div class="font-ctl" aria-label="অক্ষরের আকার">
-        <button class="tab" id="font-down" aria-label="অক্ষর ছোট">অ−</button>
-        <button class="tab" id="font-up" aria-label="অক্ষর বড়">অ+</button>
+      <div class="read-controls">
+        <div class="more-row">
+          <button class="btn" id="intro-open-btn">সূরা পরিচিতি</button>
+          <button class="btn" id="jump-open-btn">আয়াত / পৃষ্ঠা / পারায় যান</button>
+          <a class="pill-link dark gold" href="#/revision">রিভিশন (${bnNum(state.marks.length)})</a>
+        </div>
+        <div class="font-ctl" aria-label="অক্ষরের আকার">
+          <button class="tab" id="font-down" aria-label="অক্ষর ছোট">অ−</button>
+          <button class="tab" id="font-up" aria-label="অক্ষর বড়">অ+</button>
+        </div>
       </div>
+      <p class="hint small-hint">শব্দে টিপ দিলে অর্থ-অভিধান, আয়াত নম্বরে টিপ দিলে অনুবাদ-তাফসীর খুলবে।</p>
     </div>
     <div id="jump-slot" hidden>${smartNavHtml(n)}</div>
     <div id="intro-slot" hidden>${introHtml()}</div>
-    <p class="hint small-hint">শব্দে টিপ দিলে অর্থ-অভিধান, আয়াত নম্বরে টিপ দিলে অনুবাদ-তাফসীর খুলবে।</p>
     <div class="read-layout">
       <aside class="side-list" aria-label="সূরা ও আয়াত তালিকা">
         <h3>সূরা</h3>
@@ -359,6 +359,11 @@ async function renderSurah(n, params) {
     </div>
   </main>${bottomNav("read")}`;
   bindSmartNav(n);
+  document.getElementById("menu-btn").addEventListener("click", (e) => {
+    const el = document.getElementById("menu-slot"); el.hidden = !el.hidden;
+    e.currentTarget.setAttribute("aria-expanded", String(!el.hidden));
+    e.currentTarget.textContent = el.hidden ? "আরও ▾" : "আরও ▴";
+  });
   document.getElementById("jump-open-btn").addEventListener("click", () => {
     const el = document.getElementById("jump-slot"); el.hidden = !el.hidden;
   });

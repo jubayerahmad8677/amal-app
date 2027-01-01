@@ -1,5 +1,5 @@
 // আপডেট দিলে VERSION বদলান, তাহলে ব্যবহারকারীর ফোনে নতুন সংস্করণ আসবে।
-const VERSION = 'v15';
+const VERSION = 'v16';
 const CORE = `core-${VERSION}`;
 const FONTS = 'fonts-v1';
 const FILES = [
