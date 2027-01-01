@@ -173,16 +173,16 @@ a{color:var(--green)}
 :root[data-theme="night"] .fzcard .fzhead{color:#FCD34D}
 :root[data-theme="night"] .fzcard p{color:#FDE68A}
 /* ---------- হোমের ফজিলত ঘূর্ণন কার্ড ---------- */
-.fzrot{background:var(--card);border:1.5px solid #FBBF24;border-radius:18px;box-shadow:0 4px 16px rgba(15,60,45,.07);padding:14px 16px;margin:16px 16px 0}
+.fzrot{background:var(--card);border:1.5px solid #FBBF24;border-radius:16px;box-shadow:0 4px 16px rgba(15,60,45,.07);padding:10px 14px;margin:14px 16px 0}
 .fzrot-top{display:flex;justify-content:space-between;align-items:center}
 .fzrot-tag{font-size:14px;font-weight:800;color:var(--amber)}
 .fzrot-count{font-size:12px;color:var(--mut);font-weight:700}
-.fzrot h3{font-size:17px;font-weight:800;margin-top:6px;line-height:1.5}
+.fzrot h3{font-size:15px;font-weight:800;margin-top:4px;line-height:1.45}
 .fzrot-sec{font-size:12.5px;color:var(--mut);margin-top:2px}
-.fzrot p{font-size:15px;line-height:1.9;margin-top:8px}
+.fzrot p{font-size:14px;line-height:1.7;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden} .fzrot.open p{display:block;-webkit-line-clamp:unset;overflow:visible} .fzrot .fzrot-src{display:none} .fzrot.open .fzrot-src{display:block} .fzrot-btns{display:flex;gap:8px;margin-top:8px} .fzrot-more{border:0;background:none;color:var(--amber);font-size:13.5px;font-weight:800;cursor:pointer;padding:6px 2px}
 .fzrot-src{font-size:13px;color:var(--mut);margin-top:10px;line-height:1.8}
 .fzrot-src b{color:var(--ink)}
-.fzrot-next{margin-top:12px;border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:8px 18px;font-size:14px;font-weight:700;cursor:pointer}
+.fzrot-next{margin-top:0;border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:8px 18px;font-size:14px;font-weight:700;cursor:pointer}
 :root[data-theme="night"] .fzrot{border-color:#92400E}
 :root[data-theme="night"] .fzrot-tag{color:#FCD34D}
 @media (min-width:520px){.hero{border-radius:0 0 28px 28px}}
@@ -255,7 +255,7 @@ function today(){ return dk(new Date()); }
 /* ===== অবস্থা ===== */
 var cfg = { sz:2, night:0, mean:1, uc:1, wake:1 };
 var done = {}, fav = {}, cnt = {}, days = {};
-var fzIdx = 0;
+var fzIdx = 0; var fzOpen = false;
 var SZ = [1.7, 2, 2.4, 2.8];
 var view = 'home', seg = 'm', chap = 0, cur = null, curList = [], q = '', setOpen = false, nav = [];
 var QUICK = ['i3','i4','i5','i13','i14','i25'];
@@ -404,13 +404,13 @@ function cardHTML(color, iconSvg, title, sub, total, doneN, label){
 function homeFzCard(){
   if(!FZPOOL.length) return '';
   var f = FZPOOL[fzIdx % FZPOOL.length];
-  return '<div class="fzrot">' +
+  return '<div class="fzrot' + (fzOpen?' open':'') + '">' +
     '<div class="fzrot-top"><span class="fzrot-tag">\u2726 ফজিলত</span><span class="fzrot-count">' + bn((fzIdx % FZPOOL.length) + 1) + ' / ' + bn(FZPOOL.length) + '</span></div>' +
     '<h3>' + esc(fzTitle(f.title)) + '</h3>' +
     '<div class="fzrot-sec">' + esc(f.sec) + '</div>' +
     '<p>' + esc(f.text) + '</p>' +
     (f.src ? '<div class="fzrot-src"><b>সূত্র:</b> ' + esc(f.src) + '</div>' : '') +
-    '<button class="fzrot-next" data-a="fznext">পরেরটি &rarr;</button></div>';
+    '<div class="fzrot-btns"><button class="fzrot-more" data-a="fzmore">' + (fzOpen?'কম দেখুন':'আরো পড়ুন') + '</button><button class="fzrot-next" data-a="fznext">পরেরটি &rarr;</button></div></div>';
 }
 function home(){
   var md = segDone('m'), ed = segDone('e'), sd = segDone('s');
@@ -426,11 +426,11 @@ function home(){
       '<button class="sc" data-go="s"><span class="ic ic-g">' + svg('moon') + '</span><span>ঘুমের আমল</span></button>' +
       '<button class="sc" data-go="q"><span class="ic ic-p">' + svg('bolt') + '</span><span>দ্রুত রুটিন</span></button>' +
     '</div>' +
-    homeFzCard() +
-    '<div class="sec"><div class="sec-h"><h2>আল কুরআন</h2><small>শব্দে চাপ দিলেই অর্থ-তাফসীর</small></div>' +
+    '<div class="sec" style="padding-top:14px"><div class="sec-h"><h2>আল কুরআন</h2><small>শব্দে চাপ দিলেই অর্থ-তাফসীর</small></div>' +
     '<a class="card" href="mushaf/" style="text-decoration:none;color:inherit"><div class="row">' + hex('#0B4F3A', svg('book')) +
     '<div><h3>আল কুরআন</h3><p>পুরো কুরআন • তিলাওয়াত ধাঁচ ও আয়াত-অনুবাদ ধাঁচ • প্রতিটি শব্দের অর্থ, তাফসীর, অভিধান</p></div>' +
     '<div class="count"><b>১১৪টি</b><small>সূরা</small></div></div></a></div>' +
+    homeFzCard() +
     '<div class="sec"><div class="sec-h"><h2>আজকের আমল</h2><small>প্রতিদিনের তিনটি ভাগ</small></div>' +
     cardHTML('#0E7A5F', svg('sunup'), 'সকালের আযকার', 'ফজর থেকে সূর্য ওঠার পর পর্যন্ত', 21, md, 'm') +
     cardHTML('#0D9488', svg('sundown'), 'সন্ধ্যার আযকার', 'আসরের পর থেকে মাগরিব পর্যন্ত', 20, ed, 'e') +
@@ -899,7 +899,8 @@ document.getElementById('app').addEventListener('click', function(ev){
     if(a==='set'){ setOpen = !setOpen; keepScroll = true; render(); return; }
     if(a==='menu'){ menuOpen = !menuOpen; keepScroll = true; render(); return; }
     if(a==='share'){ shareApp(); return; }
-    if(a==='fznext'){ fzIdx = (fzIdx + 1) % FZPOOL.length; save(); keepScroll = true; render(); return; }
+    if(a==='fznext'){ fzIdx = (fzIdx + 1) % FZPOOL.length; fzOpen = false; save(); keepScroll = true; render(); return; }
+    if(a==='fzmore'){ fzOpen = !fzOpen; keepScroll = true; render(); return; }
     if(a==='fav' && view==='read'){
       var e = curList[cur], key = entryKey(e);
       if(fav[key]) delete fav[key]; else fav[key] = 1;
