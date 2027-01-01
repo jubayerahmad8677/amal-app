@@ -950,7 +950,18 @@ var _quick = quick, _bookmarks = bookmarks;
 quick = function(){ var l = _quick(); quick._last = l; return l; };
 bookmarks = function(){ var l = _bookmarks(); bookmarks._last = l; return l; };
 
-if('serviceWorker' in navigator){ navigator.serviceWorker.register('service-worker.js').catch(function(){}); }
+if('serviceWorker' in navigator){
+  var _hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('service-worker.js').then(function(reg){
+    if(reg) reg.update().catch(function(){});
+  }).catch(function(){});
+  // নতুন সংস্করণ চালু হলে একবার নিজে থেকে পাতা নতুন করে লোড হয়,
+  // যাতে ব্যবহারকারীকে বন্ধ করে খুলতে না হয়। প্রথমবার ইনস্টলে নয়।
+  var _reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if(_hadController && !_reloaded){ _reloaded = true; location.reload(); }
+  });
+}
 render();
 </script>
 </body>

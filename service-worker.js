@@ -1,5 +1,5 @@
 // আপডেট দিলে VERSION বদলান, তাহলে ব্যবহারকারীর ফোনে নতুন সংস্করণ আসবে।
-const VERSION = 'v7';
+const VERSION = 'v8';
 const CORE = `core-${VERSION}`;
 const FONTS = 'fonts-v1';
 const FILES = [
@@ -59,19 +59,39 @@ self.addEventListener('fetch', e => {
 
   if (url.origin !== location.origin) return;
 
-  // পেজ খোলা: সবসময় সংরক্ষিত মূল পাতা দেখাই, পেছনে নতুন কপি এনে রাখি
+  // পেজ খোলা: অনলাইনে থাকলে নতুন পাতাই আগে দেখাই (network-first),
+  // যাতে আপডেট দিলে পরেরবার খুললেই নতুন সংস্করণ আসে।
+  // নেটওয়ার্ক না পেলে (অফলাইন) সংরক্ষিত পাতা দেখাই।
   if (req.mode === 'navigate') {
     // আমলের পাতা আর মুসহাফের পাতা আলাদা — যেটা খুলছেন সেটাই দেখাই
     const page = url.pathname.includes('/mushaf') ? './mushaf/' : './';
     e.respondWith(
-      caches.match(page).then(hit => {
-        const net = fetch(page, { cache: 'reload' }).then(clean).then(res => {
-          if (res && res.ok) { const copy = res.clone(); caches.open(CORE).then(c => c.put(page, copy)); }
+      fetch(page, { cache: 'reload' }).then(clean).then(res => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          e.waitUntil(caches.open(CORE).then(c => c.put(page, copy)));
           return res;
-        }).catch(() => null);
-        if (hit) { e.waitUntil(net); return hit; }
-        return net.then(res => res || new Response('অফলাইন: প্রথমবার ইন্টারনেট দিয়ে খুলুন।', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
-      })
+        }
+        return caches.match(page).then(hit => hit || res);
+      }).catch(() =>
+        caches.match(page).then(hit => hit || new Response('অফলাইন: প্রথমবার ইন্টারনেট দিয়ে খুলুন।', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }))
+      )
+    );
+    return;
+  }
+
+  // নিজের কোড ফাইল (js/css): নতুনটাই আগে, অফলাইনে ক্যাশ —
+  // নইলে পাতা নতুন হলেও পুরোনো কোড আটকে থাকতে পারে।
+  if (/\.(js|css)$/.test(url.pathname)) {
+    e.respondWith(
+      fetch(req, { cache: 'reload' }).then(clean).then(res => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          e.waitUntil(caches.open(CORE).then(c => c.put(req, copy)));
+          return res;
+        }
+        return caches.match(req).then(hit => hit || res);
+      }).catch(() => caches.match(req))
     );
     return;
   }
