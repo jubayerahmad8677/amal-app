@@ -259,3 +259,14 @@ body{background:#f2f7f2}
 @media(max-width:560px){.surah-head.compact .compact-title{font-size:17px}.compact-mode .tab{padding:6px 11px}.surah-head.compact{gap:7px;padding:7px 9px}}
 /* বিসমিল্লাহ আলাদা লাইন, আয়াতের অংশ নয় */
 .bismillah{display:block;text-align:center;margin:6px 0 26px;padding-bottom:16px;border-bottom:1px solid #e3efe4}
+
+/* শব্দ-প্যানেল নিচে স্থির: মাথা, ট্যাব ও নোটের ঘর জায়গায় থাকবে,
+   শুধু ভেতরের লেখা স্ক্রল হবে — নোট উপরে উঠে হারাবে না */
+.panel{display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain}
+.panel>*{flex:none}
+#panel-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:6px}
+.panel-tabs{position:static}
+@media(max-width:1023px){
+  html.panel-open,html.panel-open body{overflow:hidden}
+  .panel{height:min(78dvh,78svh)}
+}

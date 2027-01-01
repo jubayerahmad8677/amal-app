@@ -473,10 +473,12 @@ function renderPanel(openPanel = true) {
   if (!slot || !cur) return;
   const found = cur.selectedId ? findWord(cur.selectedId) : null;
   if (!found) {
+    document.documentElement.classList.remove("panel-open");
     slot.innerHTML = `<section class="panel" aria-label="শব্দের বিবরণ">
       <p class="hint">কোনো শব্দে চাপ দিলে এখানে তার অর্থ, অনুবাদ, তাফসীর, অভিধান ও ব্যাকরণ আসবে।</p></section>`;
     return;
   }
+  document.documentElement.classList.toggle("panel-open", !!openPanel);
   const { word, ayah } = found;
   const mark = markOf(word.id);
   const tabBtn = (key, label) =>
@@ -524,6 +526,10 @@ function renderPanel(openPanel = true) {
   document.getElementById("note-open").addEventListener("click", () => {
     cur.noteOpen = !cur.noteOpen;
     document.getElementById("note-row").hidden = !cur.noteOpen;
+    if (cur.noteOpen) document.getElementById("word-note").focus();
+  });
+  document.getElementById("word-note").addEventListener("focus", (e) => {
+    setTimeout(() => e.target.scrollIntoView({ block: "nearest" }), 350);
   });
   document.getElementById("note-save").addEventListener("click", () => {
     const note = document.getElementById("word-note").value.trim();
