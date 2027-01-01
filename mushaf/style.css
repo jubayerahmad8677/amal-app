@@ -277,3 +277,21 @@ body{background:#f2f7f2}
   #panel-slot{align-self:stretch;min-height:0}
   .panel{position:sticky;top:16px;height:calc(100dvh - 32px);max-height:calc(100dvh - 32px)}
 }
+
+/* শব্দ-কার্ড পর্দায় আটকানো (fixed): পাতা স্ক্রল হলেও এক চুল নড়বে না।
+   আগের sticky ব্যবস্থায় কার্ড পাতার কলামের সঙ্গে উপরে উঠে যেত। */
+html.panel-open,html.panel-open body{overflow:hidden!important;overscroll-behavior:none}
+.panel-backdrop{position:fixed;inset:0;z-index:60}
+.panel{position:fixed;z-index:65;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain}
+.panel:not(.open){display:none}
+.panel>*{flex:none}
+#panel-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:1023px){
+  .panel{left:0;right:0;bottom:0;top:auto;height:min(78dvh,78svh);max-height:78dvh;transform:none}
+}
+@media(min-width:1024px){
+  .panel{top:16px;right:16px;bottom:16px;left:auto;width:min(430px,calc(100vw - 32px));height:auto;max-height:none;border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 40px rgba(0,0,0,.22);transform:none}
+  .panel-backdrop{display:block;background:rgba(0,0,0,.18)}
+  .panel .close-row{display:flex}
+  .panel .grip{display:none}
+}
