@@ -1,11 +1,13 @@
 // আপডেট দিলে VERSION বদলান, তাহলে ব্যবহারকারীর ফোনে নতুন সংস্করণ আসবে।
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CORE = `core-${VERSION}`;
 const FONTS = 'fonts-v1';
 const FILES = [
   './', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png',
-  './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'
+  './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
+  './mushaf/', './mushaf/app.js', './mushaf/style.css',
+  './mushaf/data/surahs-meta.json', './mushaf/seed-user-data.json',
 ];
 
 // রিডাইরেক্ট হয়ে আসা উত্তর সরাসরি ব্রাউজারকে দিলে Chrome ERR_FAILED দেয়।
@@ -59,10 +61,12 @@ self.addEventListener('fetch', e => {
 
   // পেজ খোলা: সবসময় সংরক্ষিত মূল পাতা দেখাই, পেছনে নতুন কপি এনে রাখি
   if (req.mode === 'navigate') {
+    // আমলের পাতা আর মুসহাফের পাতা আলাদা — যেটা খুলছেন সেটাই দেখাই
+    const page = url.pathname.includes('/mushaf') ? './mushaf/' : './';
     e.respondWith(
-      caches.match('./').then(hit => {
-        const net = fetch('./', { cache: 'reload' }).then(clean).then(res => {
-          if (res && res.ok) { const copy = res.clone(); caches.open(CORE).then(c => c.put('./', copy)); }
+      caches.match(page).then(hit => {
+        const net = fetch(page, { cache: 'reload' }).then(clean).then(res => {
+          if (res && res.ok) { const copy = res.clone(); caches.open(CORE).then(c => c.put(page, copy)); }
           return res;
         }).catch(() => null);
         if (hit) { e.waitUntil(net); return hit; }
