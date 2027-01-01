@@ -160,3 +160,66 @@ body{background:#fbfbf9}
 .prevnext{margin:12px 0}
 .pn{border-width:1.5px;padding:10px 14px}
 .smartnav{margin-bottom:10px}
+
+/* ===== 2027-01-01 রেফারেন্স ধাঁচ: সবুজ হিরো, কার্ড, তেলাওয়াত/অনুবাদ ===== */
+body{background:#f2f7f2}
+.hero{background:linear-gradient(165deg,#0a5c36,#063d24 70%);color:#fff;text-align:center;padding:16px 16px 64px;border-radius:0 0 26px 26px}
+.hero h1{font-size:42px;margin:18px 0 4px;font-weight:800}
+.hero-sub{margin:0 0 20px;opacity:.92;font-size:16px}
+.hero-search{display:flex;align-items:center;gap:8px;background:#fff;border-radius:999px;padding:4px 8px 4px 18px;max-width:620px;margin:0 auto;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.hero-search .search-icon{color:#0a5c36;font-size:22px}
+.hero-search .search{margin:0;padding:11px 4px;flex:1;outline:none;color:#1c2420}
+.home-wrap{max-width:1100px}
+.home-tabs{display:flex;justify-content:center;gap:4px;background:#fff;border-radius:999px;padding:5px;width:fit-content;margin:-30px auto 16px;box-shadow:0 6px 20px rgba(6,61,36,.14);position:relative;z-index:2}
+.home-tabs .tab{border:none;background:transparent;padding:10px 26px;font-size:16px}
+.home-tabs .tab.on{background:#0a5c36;color:#fff}
+.last-read{display:flex;align-items:center;gap:14px;background:#e2f0e4;border:1px solid #bcd8c2;border-radius:16px;padding:16px 18px;text-decoration:none;color:#12351f;margin-bottom:14px}
+.last-read .lr-icon{width:46px;height:46px;flex:none;border-radius:50%;background:#0a5c36;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px}
+.last-read .grow{flex:1;display:flex;flex-direction:column;gap:2px}
+.last-read small{color:#4c6a55}
+.last-read b{font-size:18px;color:#0a5c36}
+.lr-go{font-weight:700;color:#12351f;white-space:nowrap}
+.home-mode-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 2px 14px;font-weight:600;color:#33473a}
+.home-mode-row .mode-toggle{background:#e6f0e6;border-radius:999px;padding:4px}
+.home-mode-row .mode-toggle .tab{border:none;background:transparent;padding:8px 20px}
+.home-mode-row .mode-toggle .tab.on{background:#0a5c36;color:#fff}
+.surah-grid{display:grid;gap:10px}
+@media(min-width:760px){.surah-grid{grid-template-columns:1fr 1fr}}
+@media(min-width:1024px){.surah-grid{grid-template-columns:1fr 1fr 1fr}}
+.surah-card{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #dfe9df;border-radius:16px;padding:16px;text-decoration:none;color:var(--text)}
+.surah-card:hover{border-color:#0a5c36}
+.diamond{width:44px;height:44px;flex:none;background:#e2f0e4;transform:rotate(45deg);border-radius:10px;display:flex;align-items:center;justify-content:center}
+.diamond span{transform:rotate(-45deg);font-weight:800;color:#0a5c36;font-size:17px}
+.surah-card .grow{flex:1;min-width:0;display:flex;flex-direction:column}
+.surah-card .name{font-weight:800;font-size:19px}
+.surah-card .meaning{color:var(--dim);font-size:14px}
+.card-ar{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.card-ar .ar{font-size:27px;color:#0a5c36;line-height:1.5}
+.card-ar .meta{color:var(--dim);font-size:13px;white-space:nowrap}
+/* পড়ার পাতা */
+.mode-bar{display:flex;justify-content:center;padding:12px 12px 0}
+.mode-bar .mode-toggle{background:#e6f0e6;border-radius:999px;padding:4px}
+.mode-bar .mode-toggle .tab{border:none;background:transparent;padding:10px 30px;font-size:16px}
+.mode-bar .mode-toggle .tab.on{background:#0a5c36;color:#fff}
+.surah-head{background:#e9f3ea;text-align:center;padding:14px 16px 24px;margin-top:12px;border-top:1px solid #d8e8da;border-bottom:1px solid #d8e8da}
+.pill-link.dark{border-color:#9fc3a8;color:#0a5c36;background:#fff}
+.pill-link.dark.gold{border-color:#d9a441;color:#8a6408}
+.surah-ar{font-size:26px;color:#0a5c36;margin:14px 0 0;line-height:1.8}
+.surah-head h1{font-size:36px;color:#0a5c36;margin:2px 0}
+.surah-meaning{margin:0 0 14px;color:#4c6a55;font-size:16px}
+.chips.center{justify-content:center}
+.info-chip{background:#fff;border:1px solid #c4dcc9;color:#23402d;border-radius:999px;padding:7px 18px;font-weight:600}
+.bismillah{color:#0a5c36}
+.bismillah-meaning{text-align:center;color:#4c6a55;margin:-8px 0 20px;font-size:15px}
+.ayah-num{display:inline-flex;align-items:center;justify-content:center;width:1.55em;height:1.55em;border-radius:50%;background:#dff0e2;border:1px solid #a9cdb2;color:#0a5c36;font-size:.58em;font-weight:700;vertical-align:middle;margin:0 .25em}
+.mushaf{color:#14213d}
+/* অনুবাদ ধাঁচ */
+.ayah-block{background:#fff;border:1px solid #e2ece2;border-radius:16px;padding:16px;margin-bottom:12px}
+.ayah-actions{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.ayah-actions .spacer{flex:1}
+.ayah-badge{width:40px;height:40px;border-radius:50%;background:#0a5c36;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px}
+.tafsir-btn{border:1px solid #9fc3a8;background:#fff;color:#0a5c36;border-radius:999px;padding:8px 20px;font-weight:700}
+.ayah-block .mushaf{text-align:right}
+.ayah-trans{background:none;padding:0;margin-top:14px;font-size:18px}
+.trans-source{color:#0a5c36;font-weight:700;margin:8px 0 0;font-size:14px}
+@media(max-width:560px){.hero h1{font-size:36px}.surah-head h1{font-size:30px}.lr-go{display:none}.home-tabs .tab{padding:9px 18px}}

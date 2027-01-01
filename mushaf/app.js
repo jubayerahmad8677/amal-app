@@ -107,12 +107,13 @@ function renderHome() {
     const q = homeQuery.trim();
     const rows = META.surahs.filter((s) =>
       !q || s.bn.includes(q) || s.meaning.includes(q) || String(s.n) === q || bnNum(s.n) === q);
-    listHtml = `<div class="surah-list">${rows.map((s) => `
-      <a class="surah-row" href="#/surah/${s.n}">
-        <span class="surah-num">${bnNum(s.n)}</span>
+    listHtml = `<div class="surah-grid">${rows.map((s) => `
+      <a class="surah-card" href="#/surah/${s.n}">
+        <span class="diamond"><span>${bnNum(s.n)}</span></span>
         <span class="grow"><span class="name">${esc(s.bn)}</span>
-        <span class="meta"> · ${esc(s.meaning)} · ${esc(s.revelation)} · ${bnNum(s.ayahCount)} আয়াত</span></span>
-        <span class="ar arabic" dir="rtl">${esc(s.ar.replace("سُورَةُ ", ""))}</span>
+        <span class="meaning">${esc(s.meaning)}</span></span>
+        <span class="card-ar"><span class="ar arabic" dir="rtl">${esc(s.ar.replace("سُورَةُ ", ""))}</span>
+        <span class="meta">${esc(s.revelation)} · ${bnNum(s.ayahCount)} আয়াত</span></span>
       </a>`).join("") || '<p class="hint">কিছু পাওয়া যায়নি।</p>'}</div>`;
   } else if (homeTab === "page" || homeTab === "para" || homeTab === "hizb" || homeTab === "ruku") {
     const key = { page: "pageStarts", para: "paraStarts", hizb: "hizbStarts", ruku: "rukuStarts" }[homeTab];
@@ -138,24 +139,34 @@ function renderHome() {
   const tab = (key, label) =>
     `<button class="tab ${homeTab === key ? "on" : ""}" data-hometab="${key}">${label}</button>`;
   $app.innerHTML = `
-  <header class="home-head">
-    <div class="head-row"><span class="small">আল-কুরআনুল কারীম · শব্দে চাপ দিলেই অর্থ-তাফসীর</span><span class="spacer"></span>
+  <header class="hero">
+    <div class="head-row"><a class="pill-link" href="../">‹ আমল</a><span class="spacer"></span>
     <a class="pill-link gold" href="#/revision">রিভিশন (${bnNum(state.marks.length)})</a></div>
     <h1>আল কুরআন</h1>
-    <input class="search" id="home-search" type="search" placeholder="সূরা খুঁজুন (নাম বা নম্বর)" value="${esc(homeQuery)}">
+    <p class="hero-sub">১১৪টি সূরা · অনুবাদ, তাফসীর ও তেলাওয়াত</p>
+    <div class="hero-search"><span class="search-icon">⌕</span>
+    <input class="search" id="home-search" type="search" placeholder="সূরার নাম বা নম্বর লিখুন" value="${esc(homeQuery)}"></div>
   </header>
-  <main class="wrap">
-    ${lr ? `<section class="section"><h2>সর্বশেষ পড়েছিলেন</h2>
-      <div class="chips"><a class="chip green" href="#/surah/${lr.s}?ayah=${lr.a}&word=${encodeURIComponent(state.lastWordId)}">
-      সূরা ${esc(lr.meta.bn)} · আয়াত ${bnNum(lr.a)}</a></div></section>` : ""}
+  <main class="wrap home-wrap">
+    <div class="home-tabs">${tab("surah", "সূরাসমূহ")}${tab("para", "পারা")}${tab("page", "পৃষ্ঠা")}</div>
+    ${lr ? `<a class="last-read" href="#/surah/${lr.s}?ayah=${lr.a}&word=${encodeURIComponent(state.lastWordId)}">
+      <span class="lr-icon">▤</span>
+      <span class="grow"><small>যেখানে ছিলেন</small><b>সূরা ${esc(lr.meta.bn)}, আয়াত ${bnNum(lr.a)} / ${bnNum(lr.meta.ayahCount)}</b></span>
+      <span class="lr-go">পড়া চালিয়ে যান →</span></a>` : ""}
+    <div class="home-mode-row"><span>সূরা যেভাবে খুলবে</span>
+      <div class="mode-toggle">
+        <button class="tab ${state.readMode === "ayah" ? "on" : ""}" data-homemode="ayah">অনুবাদ</button>
+        <button class="tab ${state.readMode !== "ayah" ? "on" : ""}" data-homemode="tilawat">তেলাওয়াত</button>
+      </div></div>
+    ${listHtml}
     <section class="section"><h2>কুইক লিঙ্ক</h2>
       <div class="chips">${quick.map((n) => `<a class="chip" href="#/surah/${n}">সূরা ${esc(surahMeta(n).bn)}</a>`).join("")}</div>
     </section>
-    <div class="tabs">${tab("surah", "সূরা")}${tab("page", "পৃষ্ঠা")}${tab("para", "পারা")}${tab("hizb", "হিযব")}${tab("ruku", "রুকু")}</div>
-    ${listHtml}
   </main>${bottomNav("home")}`;
   document.querySelectorAll("[data-hometab]").forEach((b) =>
     b.addEventListener("click", () => { homeTab = b.dataset.hometab; renderHome(); }));
+  document.querySelectorAll("[data-homemode]").forEach((b) =>
+    b.addEventListener("click", () => { state.readMode = b.dataset.homemode; saveState(); renderHome(); }));
   const search = document.getElementById("home-search");
   search.addEventListener("input", () => {
     homeQuery = search.value; homeTab = "surah";
@@ -246,7 +257,7 @@ function sheetsHtml() {
   for (const [page, ayahs] of pages) {
     html += `<section class="sheet" aria-label="মুসহাফের পৃষ্ঠা ${bnNum(page)}">`;
     if (first && cur.n !== 1 && cur.n !== 9)
-      html += `<p class="bismillah arabic" dir="rtl">بِسْمِ <span class="allah">ٱللَّهِ</span> ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ</p>`;
+      html += `<p class="bismillah arabic" dir="rtl">بِسْمِ <span class="allah">ٱللَّهِ</span> ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ</p><p class="bismillah-meaning">পরম করুণাময় ও অসীম দয়ালু আল্লাহর নামে</p>`;
     first = false;
     if (state.readMode === "ayah") {
       for (const ayah of ayahs) {
@@ -257,8 +268,11 @@ function sheetsHtml() {
           const cls = ["word", w.id === cur.selectedId ? "selected" : "", marked.has(w.id) ? "marked" : "", ALLAH_RE.test(w.arabic) ? "allah" : ""].join(" ");
           html += `<span class="${cls}" data-word="${w.id}" role="button" tabindex="0" aria-label="${esc(cleanArabic(w.arabic))} — ${esc(w.bn)}">${esc(cleanArabic(w.arabic))}</span> `;
         }
-        html += `<span class="ayah-num" id="ayah-${ayah.n}" data-ayah="${ayah.n}" role="button" tabindex="0" title="অনুবাদ ও তাফসীর">﴿${arNum(ayah.n)}﴾</span></div>`;
-        html += `<button type="button" class="trans-toggle" data-trans="${ayah.n}">আয়াত ${bnNum(ayah.n)}-এর অনুবাদ দেখুন</button><p class="ayah-trans" id="trans-${ayah.n}" hidden><span class="ayah-trans-num">আয়াত ${bnNum(ayah.n)}:</span> ${esc(ayah.translation || "")}</p></div>`;
+        html += `<span class="ayah-num" id="ayah-${ayah.n}" data-ayah="${ayah.n}" role="button" tabindex="0" title="অনুবাদ ও তাফসীর">${arNum(ayah.n)}</span></div>`;
+        html += `<div class="ayah-actions"><span class="ayah-badge">${bnNum(ayah.n)}</span><span class="spacer"></span>
+          <button type="button" class="tafsir-btn" data-tafsir-ayah="${ayah.n}">▤ তাফসীর</button></div>`;
+        html += `<p class="ayah-trans"><span class="ayah-trans-num">আয়াত ${bnNum(ayah.n)}:</span> ${esc(ayah.translation || "")}</p>
+          <p class="trans-source">তাওযীহুল কুরআন</p></div>`;
         prevAyah = ayah;
       }
       html += `<p class="page-foot">— পৃষ্ঠা ${bnNum(page)} —</p></section>`;
@@ -277,7 +291,7 @@ function sheetsHtml() {
           ALLAH_RE.test(w.arabic) ? "allah" : ""].join(" ");
         html += `<span class="${cls}" data-word="${w.id}" role="button" tabindex="0" aria-label="${esc(cleanArabic(w.arabic))} — ${esc(w.bn)}">${esc(cleanArabic(w.arabic))}</span> `;
       }
-      html += `<span class="ayah-num" id="ayah-${ayah.n}" data-ayah="${ayah.n}" role="button" tabindex="0" title="অনুবাদ ও তাফসীর">﴿${arNum(ayah.n)}﴾</span> `;
+      html += `<span class="ayah-num" id="ayah-${ayah.n}" data-ayah="${ayah.n}" role="button" tabindex="0" title="অনুবাদ ও তাফসীর">${arNum(ayah.n)}</span> `;
       prevAyah = ayah;
     }
     html += `</div><p class="page-foot">— পৃষ্ঠা ${bnNum(page)} —</p></section>`;
@@ -296,27 +310,35 @@ async function renderSurah(n, params) {
   const pages = meta.pages;
   const pageText = pages.length > 1 ? `${bnNum(pages[0])}–${bnNum(pages[pages.length - 1])}` : bnNum(pages[0]);
   $app.innerHTML = `
-  <header class="read-head compact">
-    <div class="head-row"><a class="pill-link" href="#/">‹ সূরা বেছে নিন</a><span class="spacer"></span>
-    <a class="pill-link gold" href="#/revision">রিভিশন (${bnNum(state.marks.length)})</a></div>
-    <h1>সূরা ${esc(meta.bn)}<span class="ar arabic" dir="rtl">${esc(meta.ar)}</span></h1>
-    <p class="info-line light">পারা <b>${esc(String(meta.para).replace(/\d/g, (d) => BN[+d]))}</b> · পৃষ্ঠা <b>${pageText}</b> · আয়াত <b>${bnNum(meta.ayahCount)}টি</b> · ${esc(meta.revelation)}</p>
+  <div class="mode-bar">
+    <div class="mode-toggle" role="group" aria-label="পড়ার ধাঁচ">
+      <button class="tab ${state.readMode === "ayah" ? "on" : ""}" data-readmode="ayah">অনুবাদ</button>
+      <button class="tab ${state.readMode !== "ayah" ? "on" : ""}" data-readmode="tilawat">তেলাওয়াত</button>
+    </div>
+  </div>
+  <header class="surah-head">
+    <div class="head-row"><a class="pill-link dark" href="#/">‹ সূরা বেছে নিন</a><span class="spacer"></span>
+    <a class="pill-link dark gold" href="#/revision">রিভিশন (${bnNum(state.marks.length)})</a></div>
+    <p class="surah-ar arabic" dir="rtl">${esc(meta.ar.replace("سُورَةُ ", ""))}</p>
+    <h1>সূরা ${esc(meta.bn)}</h1>
+    <p class="surah-meaning">${esc(meta.meaning)}</p>
+    <div class="chips center">
+      <span class="info-chip">${esc(meta.revelation)}</span>
+      <span class="info-chip">${bnNum(meta.ayahCount)} আয়াত</span>
+      <span class="info-chip">পারা ${esc(String(meta.para).replace(/\d/g, (d) => BN[+d]))}</span>
+      <span class="info-chip">পৃষ্ঠা ${pageText}</span>
+    </div>
   </header>
   <main class="wrap read-wrap">
-    ${prevNextHtml(n)}
     <div class="read-controls">
-      <div class="mode-toggle" role="group" aria-label="পড়ার ধাঁচ">
-        <button class="tab ${state.readMode !== "ayah" ? "on" : ""}" data-readmode="tilawat">তিলাওয়াত</button>
-        <button class="tab ${state.readMode === "ayah" ? "on" : ""}" data-readmode="ayah">আয়াত-অনুবাদ</button>
+      <div class="more-row">
+        <button class="btn" id="intro-open-btn">সূরা পরিচিতি</button>
+        <button class="btn" id="jump-open-btn">আয়াত / পৃষ্ঠা / পারায় যান</button>
       </div>
       <div class="font-ctl" aria-label="অক্ষরের আকার">
         <button class="tab" id="font-down" aria-label="অক্ষর ছোট">অ−</button>
         <button class="tab" id="font-up" aria-label="অক্ষর বড়">অ+</button>
       </div>
-    </div>
-    <div class="more-row">
-      <button class="btn" id="intro-open-btn">সূরা পরিচিতি</button>
-      <button class="btn" id="jump-open-btn">আয়াত / পৃষ্ঠা / পারায় যান</button>
     </div>
     <div id="jump-slot" hidden>${smartNavHtml(n)}</div>
     <div id="intro-slot" hidden>${introHtml()}</div>
@@ -390,11 +412,10 @@ function bindWords() {
       const ayah = cur.data.ayahs.find((a) => a.n === +b.dataset.ayah);
       if (ayah && ayah.words[0]) { cur.panelTab = "translation"; selectWord(ayah.words[0].id, true); }
     }));
-  document.querySelectorAll("[data-trans]").forEach((b) =>
+  document.querySelectorAll("[data-tafsir-ayah]").forEach((b) =>
     b.addEventListener("click", () => {
-      const el = document.getElementById("trans-" + b.dataset.trans);
-      el.hidden = !el.hidden;
-      b.textContent = el.hidden ? `আয়াত ${bnNum(b.dataset.trans)}-এর অনুবাদ দেখুন` : "অনুবাদ লুকান";
+      const ayah = cur.data.ayahs.find((a) => a.n === +b.dataset.tafsirAyah);
+      if (ayah && ayah.words[0]) { cur.panelTab = "tafsir"; selectWord(ayah.words[0].id, true); }
     }));
 }
 function findWord(wordId) {
