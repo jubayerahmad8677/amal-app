@@ -303,3 +303,13 @@ html.panel-open,html.panel-open body{overflow:hidden!important;overscroll-behavi
 .rev-item.ayah-marked{background:#fff8e1}
 .ayah-mark-box{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .ayah-mark-box .note-row{flex:1 1 100%}
+
+/* মুছে ফেলুন বোতাম ও বিশেষ আয়াত */
+.btn.danger{background:#fdf0ee;color:#b03a2e;border-color:#e6b0aa}
+.special-box{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;padding:10px 12px;background:#fdf6e0;border:1px solid #ecd9a0;border-radius:12px}
+.special-box .note-row{flex:1 1 100%;margin:4px 0}
+.rev-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.rev-item.ayah-special{background:#fdf6e0;border-color:#ecd9a0}
+.ayah-block.ayah-special{border:1px solid #ecd9a0;border-radius:14px;padding:10px}
+.ayah-special-num{box-shadow:0 0 0 2px #d9a441}
+.bottom-nav a{font-size:14px;padding:13px 2px}
