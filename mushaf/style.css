@@ -123,3 +123,40 @@ button{cursor:pointer}
 .ayah-trans{line-height:1.95;font-size:18px;margin:8px 0 0;color:var(--text)}
 .ayah-trans-num{font-weight:700;color:var(--accent)}
 .mode-juz{text-align:center;margin:10px 0 0}
+
+/* ===== 2027-01-01 নতুন নকশা: পরিষ্কার মুসহাফ পাতা, বিস্তারিত লুকানো ===== */
+body{background:#fbfbf9}
+.read-wrap{max-width:820px}
+.read-head.compact{padding:12px 16px 14px;border-radius:0 0 18px 18px;text-align:center}
+.read-head.compact h1{font-size:26px;margin:8px 0 2px}
+.read-head.compact h1 .ar{font-size:28px}
+.info-line.light{color:rgba(255,255,255,.88);padding:2px 0 0;margin:0;font-size:14px}
+.info-line.light b{color:#f3d489}
+.read-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:4px 0 8px}
+.mode-toggle{margin:0}
+.mode-toggle .tab{padding:9px 20px;font-size:15px}
+.font-ctl{display:flex;gap:6px}
+.font-ctl .tab{padding:9px 14px}
+.more-row{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+.more-row .btn{flex:1;padding:10px 8px}
+.small-hint{font-size:13.5px;margin:6px 0 12px}
+.sheet{background:#fff;border:none;box-shadow:0 1px 6px rgba(7,51,46,.06);border-radius:10px;padding:26px 20px 18px;margin-bottom:18px}
+@media(max-width:560px){.sheet{padding:22px 14px 14px}.wrap{padding:0 8px}}
+.bismillah{margin-bottom:18px}
+.mushaf{display:block;direction:rtl;text-align:justify;text-justify:inter-word;line-height:2.25;color:#16235c;font-size:var(--mushaf-size,30px);word-spacing:.02em}
+.word{display:inline;background:none;border:none;padding:0 .03em;margin:0;color:inherit;font:inherit;white-space:nowrap;border-radius:6px;line-height:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.word:active{background:#e7f3ea}
+.word.selected{background:#dff2e3;box-shadow:0 0 0 3px #dff2e3}
+.word.marked{background:var(--mark-bg);box-shadow:0 0 0 3px var(--mark-bg)}
+.ayah-num{color:#1e9e57;font-weight:700;font-size:.68em;white-space:nowrap;margin:0 .12em;cursor:pointer;vertical-align:baseline}
+.juz-pill{display:inline-block;margin:0 .3em;vertical-align:middle}
+.page-foot{margin-top:16px;padding-top:10px;border-top:1px solid #eef1ee}
+.ayah-block{padding:12px 2px}
+.trans-toggle{display:block;margin:8px 0 0;border:1px solid var(--border);background:#f4f8f5;color:var(--accent);border-radius:999px;padding:7px 16px;font-weight:700;font-size:14px}
+.ayah-trans{background:#f8faf8;border-radius:10px;padding:12px 14px}
+.panel{max-height:78dvh}
+.panel-tabs{position:sticky;top:0;background:var(--surface);padding:8px 0;z-index:2}
+.note-open{margin:10px 0 2px}
+.prevnext{margin:12px 0}
+.pn{border-width:1.5px;padding:10px 14px}
+.smartnav{margin-bottom:10px}
