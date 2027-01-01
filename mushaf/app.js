@@ -280,10 +280,7 @@ function sheetsHtml() {
     }
     html += `<div class="mushaf arabic">`;
     for (const ayah of ayahs) {
-      if (prevAyah && ayah.juz && prevAyah.juz && ayah.juz !== prevAyah.juz)
-        html += `<span class="juz-pill">الجزء · পারা ${bnNum(ayah.juz)} শুরু</span>`;
-      else if (prevAyah && ayah.hizb && prevAyah.hizb && ayah.hizb !== prevAyah.hizb)
-        html += `<span class="juz-pill">الحزب ${arNum(ayah.hizb)} · হিযব ${bnNum(ayah.hizb)} শুরু</span>`;
+      // তিলাওয়াতের প্রবাহের মাঝে পারা/হিযবের চিপ নয় — পারার তথ্য শিরোনামের চিপে আছে।
       for (const w of ayah.words) {
         const cls = ["word",
           w.id === cur.selectedId ? "selected" : "",
