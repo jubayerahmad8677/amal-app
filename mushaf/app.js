@@ -1,0 +1,638 @@
+"use strict";
+/* মুসহাফ পড়া ও শব্দ-অভিধান — স্বতন্ত্র অ্যাপ (মিউজের বাইরে)।
+   সব তথ্য অ্যাপের নিজের ফাইলে; দাগ/শেষ-পড়া ফোনের localStorage-এ। */
+const $app = document.getElementById("app");
+const BN = "০১২৩৪৫৬৭৮৯", AR = "٠١٢٣٤٥٦٧٨٩";
+const bnNum = (n) => String(n).replace(/\d/g, (d) => BN[+d]);
+const arNum = (n) => String(n).replace(/\d/g, (d) => AR[+d]);
+const parseNum = (s) => {
+  const c = String(s || "").replace(/[০-৯٠-٩]/g, (d) => {
+    const i = BN.indexOf(d); return i >= 0 ? i : AR.indexOf(d);
+  });
+  const n = Number(c.replace(/[^\d]/g, ""));
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/* ছোট কালো গোল ওয়াকফ চিহ্ন দেখানো হবে না (ব্যবহারকারীর নির্দেশ) */
+const cleanArabic = (t) => String(t || "").replace(/[\u06d6-\u06e4\u06e8-\u06ed]/g, "");
+const ALLAH_RE = /ٱللَّه|اللَّه|لِلَّه|بِٱللَّه|وَٱللَّه|فَٱللَّه|تَٱللَّه/;
+
+/* ---------- অবস্থা (ফোনে জমা) ---------- */
+const LS_KEY = "mushaf-state-v1";
+let state = { marks: [], lastWordId: null, dictBook: "wasit", tafsirBook: "ibnkathir", readMode: "tilawat" };
+function saveState() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {} }
+async function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) { state = Object.assign(state, JSON.parse(raw)); return; }
+  } catch (e) {}
+  /* প্রথমবার: আগের অ্যাপ থেকে আনা দাগ ও শেষ-পড়া বসিয়ে দেওয়া */
+  try {
+    const r = await fetch("./seed-user-data.json");
+    if (r.ok) {
+      const seed = await r.json();
+      if (Array.isArray(seed.marks)) state.marks = seed.marks;
+      if (seed.lastWordId) state.lastWordId = seed.lastWordId;
+    }
+  } catch (e) {}
+  saveState();
+}
+const markOf = (wordId) => state.marks.find((m) => m.wordId === wordId);
+function toast(msg) {
+  document.querySelectorAll(".toast").forEach((t) => t.remove());
+  const t = document.createElement("div");
+  t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+/* ---------- তথ্য লোড (আলাদা আলাদা, দ্রুত খোলার জন্য) ---------- */
+const cache = new Map();
+async function fetchJson(url) {
+  if (cache.has(url)) return cache.get(url);
+  let lastErr = null;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch(url, i ? { cache: "reload" } : undefined);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const data = await r.json();
+      cache.set(url, data);
+      return data;
+    } catch (e) {
+      lastErr = e;
+      await new Promise((res) => setTimeout(res, 600 * (i + 1)));
+    }
+  }
+  throw lastErr;
+}
+let META = null;
+const surahMeta = (n) => META.surahs.find((s) => s.n === n);
+function dictShardFor(lemma) {
+  let h = 0;
+  for (const ch of String(lemma)) h = (Math.imul(h, 31) + ch.codePointAt(0)) >>> 0;
+  return h % 64;
+}
+const loadSurah = (n) => fetchJson(`./data/surahs/${n}.json`);
+const loadIntro = (n) => fetchJson(`./data/intro/${n}.json`);
+const loadTafsir = (n) => fetchJson(`./data/tafsir/${n}.json`);
+const loadDictEntry = async (lemma) => {
+  const shard = String(dictShardFor(lemma)).padStart(2, "0");
+  const data = await fetchJson(`./data/dict/shards/${shard}.json`);
+  return data[lemma] || null;
+};
+function errorBox(retryHash) {
+  return `<div class="error-box"><p>লোড করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।</p>
+    <button class="btn primary" onclick="location.hash='${retryHash}';location.reload()">আবার চেষ্টা করুন</button></div>`;
+}
+function bottomNav(active) {
+  const item = (hash, label, key) =>
+    `<a href="${hash}" class="${active === key ? "on" : ""}">${label}</a>`;
+  return `<nav class="bottom-nav"><a href="../">আমল</a>${item("#/", "মুসহাফ হোম", "home")}${item("#/surah/1", "পড়ুন", "read")}${item("#/revision", `রিভিশন (${bnNum(state.marks.length)})`, "revision")}</nav>`;
+}
+
+/* ---------- হোম ---------- */
+let homeTab = "surah", homeQuery = "";
+function lastReadInfo() {
+  if (!state.lastWordId) return null;
+  const [s, a] = state.lastWordId.split(":").map(Number);
+  const meta = surahMeta(s);
+  return meta ? { s, a, meta } : null;
+}
+function renderHome() {
+  const lr = lastReadInfo();
+  const quick = [36, 32, 49, 1];
+  let listHtml = "";
+  if (homeTab === "surah") {
+    const q = homeQuery.trim();
+    const rows = META.surahs.filter((s) =>
+      !q || s.bn.includes(q) || s.meaning.includes(q) || String(s.n) === q || bnNum(s.n) === q);
+    listHtml = `<div class="surah-list">${rows.map((s) => `
+      <a class="surah-row" href="#/surah/${s.n}">
+        <span class="surah-num">${bnNum(s.n)}</span>
+        <span class="grow"><span class="name">${esc(s.bn)}</span>
+        <span class="meta"> · ${esc(s.meaning)} · ${esc(s.revelation)} · ${bnNum(s.ayahCount)} আয়াত</span></span>
+        <span class="ar arabic" dir="rtl">${esc(s.ar.replace("سُورَةُ ", ""))}</span>
+      </a>`).join("") || '<p class="hint">কিছু পাওয়া যায়নি।</p>'}</div>`;
+  } else if (homeTab === "page" || homeTab === "para" || homeTab === "hizb" || homeTab === "ruku") {
+    const key = { page: "pageStarts", para: "paraStarts", hizb: "hizbStarts", ruku: "rukuStarts" }[homeTab];
+    const label = { page: "পৃষ্ঠা", para: "পারা", hizb: "হিযব", ruku: "রুকু" }[homeTab];
+    const items = [];
+    if (homeTab === "ruku") {
+      for (const s of META.surahs)
+        (s.rukuStarts || []).forEach((ayah, i) =>
+          items.push({ title: `${esc(s.bn)} · রুকু ${bnNum(i + 1)}`, sub: `আয়াত ${bnNum(ayah)} থেকে`, href: `#/surah/${s.n}?ayah=${ayah}` }));
+    } else {
+      const seen = new Map();
+      for (const s of META.surahs)
+        for (const [num, ayah] of Object.entries(s[key] || {}))
+          if (!seen.has(+num)) seen.set(+num, { s, ayah });
+      for (const num of [...seen.keys()].sort((a, b) => a - b)) {
+        const { s, ayah } = seen.get(num);
+        items.push({ title: `${label} ${bnNum(num)}`, sub: `${esc(s.bn)} · আয়াত ${bnNum(ayah)}`, href: `#/surah/${s.n}?ayah=${ayah}` });
+      }
+    }
+    listHtml = `<div class="grid-list">${items.map((it) =>
+      `<a class="grid-item" href="${it.href}">${it.title}<small>${it.sub}</small></a>`).join("")}</div>`;
+  }
+  const tab = (key, label) =>
+    `<button class="tab ${homeTab === key ? "on" : ""}" data-hometab="${key}">${label}</button>`;
+  $app.innerHTML = `
+  <header class="home-head">
+    <div class="head-row"><span class="small">আল-কুরআনুল কারীম · শব্দে চাপ দিলেই অর্থ-তাফসীর</span><span class="spacer"></span>
+    <a class="pill-link gold" href="#/revision">রিভিশন (${bnNum(state.marks.length)})</a></div>
+    <h1>আল কুরআন</h1>
+    <input class="search" id="home-search" type="search" placeholder="সূরা খুঁজুন (নাম বা নম্বর)" value="${esc(homeQuery)}">
+  </header>
+  <main class="wrap">
+    ${lr ? `<section class="section"><h2>সর্বশেষ পড়েছিলেন</h2>
+      <div class="chips"><a class="chip green" href="#/surah/${lr.s}?ayah=${lr.a}&word=${encodeURIComponent(state.lastWordId)}">
+      সূরা ${esc(lr.meta.bn)} · আয়াত ${bnNum(lr.a)}</a></div></section>` : ""}
+    <section class="section"><h2>কুইক লিঙ্ক</h2>
+      <div class="chips">${quick.map((n) => `<a class="chip" href="#/surah/${n}">সূরা ${esc(surahMeta(n).bn)}</a>`).join("")}</div>
+    </section>
+    <div class="tabs">${tab("surah", "সূরা")}${tab("page", "পৃষ্ঠা")}${tab("para", "পারা")}${tab("hizb", "হিযব")}${tab("ruku", "রুকু")}</div>
+    ${listHtml}
+  </main>${bottomNav("home")}`;
+  document.querySelectorAll("[data-hometab]").forEach((b) =>
+    b.addEventListener("click", () => { homeTab = b.dataset.hometab; renderHome(); }));
+  const search = document.getElementById("home-search");
+  search.addEventListener("input", () => {
+    homeQuery = search.value; homeTab = "surah";
+    const pos = search.selectionStart;
+    renderHome();
+    const s2 = document.getElementById("home-search");
+    s2.focus(); s2.setSelectionRange(pos, pos);
+  });
+  window.scrollTo(0, 0);
+}
+
+/* ---------- পড়ার পর্দা ---------- */
+let cur = null; /* {n, meta, data, intro, introTab, introOpen, selectedId, panelTab, pickedLine} */
+function prevNextHtml(n) {
+  const prev = n > 1 ? surahMeta(n - 1) : null;
+  const next = n < 114 ? surahMeta(n + 1) : null;
+  return `<div class="prevnext">
+    ${prev ? `<a class="pn" href="#/surah/${prev.n}">← আগের সূরা<small>${bnNum(prev.n)}. ${esc(prev.bn)}</small></a>`
+           : `<span class="pn disabled">← আগের সূরা<small>আর নেই</small></span>`}
+    ${next ? `<a class="pn next" href="#/surah/${next.n}">পরের সূরা →<small>${bnNum(next.n)}. ${esc(next.bn)}</small></a>`
+           : `<span class="pn next disabled">পরের সূরা →<small>আর নেই</small></span>`}
+  </div>`;
+}
+function smartNavHtml(n) {
+  return `<form class="smartnav" id="smartnav">
+    <label>সূরা <select id="sn-surah">${META.surahs.map((s) =>
+      `<option value="${s.n}" ${s.n === n ? "selected" : ""}>${bnNum(s.n)}. ${esc(s.bn)}</option>`).join("")}</select></label>
+    <label>আয়াত <input id="sn-ayah" inputmode="numeric" placeholder="নম্বর"></label>
+    <label>মুসহাফের পৃষ্ঠা <input id="sn-page" inputmode="numeric" placeholder="১–৬০৪"></label>
+    <label>পারা <input id="sn-para" inputmode="numeric" placeholder="১–৩০"></label>
+    <button class="btn primary" type="submit">যান</button>
+  </form>`;
+}
+function bindSmartNav(n) {
+  document.getElementById("smartnav").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const page = parseNum(document.getElementById("sn-page").value);
+    const para = parseNum(document.getElementById("sn-para").value);
+    const ayah = parseNum(document.getElementById("sn-ayah").value);
+    const surah = +document.getElementById("sn-surah").value;
+    const jump = (key, num) => {
+      for (const s of META.surahs)
+        if (s[key] && s[key][num]) return `#/surah/${s.n}?ayah=${s[key][num]}`;
+      return null;
+    };
+    let target = null;
+    if (page) target = jump("pageStarts", Math.min(page, 604));
+    else if (para) target = jump("paraStarts", Math.min(para, 30));
+    else target = `#/surah/${surah}` + (ayah ? `?ayah=${ayah}` : "");
+    if (target) location.hash = target;
+  });
+}
+function introHtml() {
+  if (!cur.intro) return `<section class="card"><p class="hint">সূরা পরিচিতি লোড হচ্ছে…</p></section>`;
+  const intro = cur.intro, tab = cur.introTab;
+  const bookBtn = (key, label) =>
+    `<button class="tab ${tab === key ? "gold-on" : ""}" data-introtab="${key}">${label}</button>`;
+  let body = "";
+  if (tab === "bn") {
+    body = `<div class="intro-text">${esc(intro.bn)}</div>
+      <p class="source">${esc(intro.bnSource || "")}</p>`;
+  } else {
+    const b = intro[tab] || {};
+    const bookName = tab === "ibnkathir" ? "তাফসীরে ইবনে কাসীর" : "তাফসীরে বাগাবী (মাআলিমুত তানযীল)";
+    body = b.text
+      ? `<div class="intro-ar arabic" dir="rtl">${esc(b.text)}</div>
+         <p class="source">${bookName}${b.ref ? " · " + esc(b.ref) : ""}${b.url ? ` · <a href="${esc(b.url)}" target="_blank" rel="noopener">শামেলায় দেখুন</a>` : ""}</p>`
+      : `<p class="hint">এই বইয়ে এই সূরার আলাদা পরিচিতি পাওয়া যায়নি।</p>`;
+  }
+  return `<section class="card" aria-label="সূরা পরিচিতি">
+    <div class="card-head"><h2>সূরা পরিচিতি — ${esc(cur.meta.bn)}</h2><span class="spacer"></span>
+    <button class="btn" id="intro-toggle">${cur.introOpen ? "পরিচিতি লুকান" : "পরিচিতি দেখুন"}</button></div>
+    ${cur.introOpen ? `
+      ${intro.tawzihulMissing ? `<div class="notice">তাওযীহুল কুরআনে এই সূরার আলাদা পরিচিতি নেই; তাই এখানে তাফসীরে ইবনে কাসীর থেকে সূরার পরিচিতি/ফযীলতের হুবহু আরবি ইবারত দেওয়া হলো। বাগাবীর ইবারতও পাশের বোতামে আছে।</div>` : ""}
+      <div class="tabs">${bookBtn("bn", "বাংলায় (তাওযীহুল কুরআন)")}${bookBtn("ibnkathir", "ইবনে কাসীর")}${bookBtn("baghawi", "বাগাবী")}</div>
+      ${body}` : ""}
+  </section>`;
+}
+function sheetsHtml() {
+  const pages = new Map();
+  for (const ayah of cur.data.ayahs) {
+    const p = ayah.page || cur.meta.pages[0];
+    if (!pages.has(p)) pages.set(p, []);
+    pages.get(p).push(ayah);
+  }
+  const marked = new Set(state.marks.map((m) => m.wordId));
+  let first = true, prevAyah = null, html = "";
+  for (const [page, ayahs] of pages) {
+    html += `<section class="sheet" aria-label="মুসহাফের পৃষ্ঠা ${bnNum(page)}">`;
+    if (first && cur.n !== 1 && cur.n !== 9)
+      html += `<p class="bismillah arabic" dir="rtl">بِسْمِ <span class="allah">ٱللَّهِ</span> ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ</p>`;
+    first = false;
+    if (state.readMode === "ayah") {
+      for (const ayah of ayahs) {
+        if (prevAyah && ayah.juz && prevAyah.juz && ayah.juz !== prevAyah.juz)
+          html += `<p class="mode-juz"><span class="juz-pill">الجزء · পারা ${bnNum(ayah.juz)} শুরু</span></p>`;
+        html += `<div class="ayah-block"><div class="mushaf arabic">`;
+        for (const w of ayah.words) {
+          const cls = ["word", w.id === cur.selectedId ? "selected" : "", marked.has(w.id) ? "marked" : "", ALLAH_RE.test(w.arabic) ? "allah" : ""].join(" ");
+          html += `<button type="button" class="${cls}" data-word="${w.id}" aria-label="${esc(cleanArabic(w.arabic))} — ${esc(w.bn)}">${esc(cleanArabic(w.arabic))}</button>`;
+        }
+        html += `<span class="ayah-num" id="ayah-${ayah.n}">(${arNum(ayah.n)})</span></div>`;
+        html += `<p class="ayah-trans"><span class="ayah-trans-num">আয়াত ${bnNum(ayah.n)}:</span> ${esc(ayah.translation || "")}</p></div>`;
+        prevAyah = ayah;
+      }
+      html += `<p class="page-foot">— পৃষ্ঠা ${bnNum(page)} —</p></section>`;
+      continue;
+    }
+    html += `<div class="mushaf arabic">`;
+    for (const ayah of ayahs) {
+      if (prevAyah && ayah.juz && prevAyah.juz && ayah.juz !== prevAyah.juz)
+        html += `<span class="juz-pill">الجزء · পারা ${bnNum(ayah.juz)} শুরু</span>`;
+      else if (prevAyah && ayah.hizb && prevAyah.hizb && ayah.hizb !== prevAyah.hizb)
+        html += `<span class="juz-pill">الحزب ${arNum(ayah.hizb)} · হিযব ${bnNum(ayah.hizb)} শুরু</span>`;
+      for (const w of ayah.words) {
+        const cls = ["word",
+          w.id === cur.selectedId ? "selected" : "",
+          marked.has(w.id) ? "marked" : "",
+          ALLAH_RE.test(w.arabic) ? "allah" : ""].join(" ");
+        html += `<button type="button" class="${cls}" data-word="${w.id}" aria-label="${esc(cleanArabic(w.arabic))} — ${esc(w.bn)}">${esc(cleanArabic(w.arabic))}</button>`;
+      }
+      html += `<span class="ayah-num" id="ayah-${ayah.n}">(${arNum(ayah.n)})</span>`;
+      prevAyah = ayah;
+    }
+    html += `</div><p class="page-foot">— পৃষ্ঠা ${bnNum(page)} —</p></section>`;
+  }
+  return html;
+}
+async function renderSurah(n, params) {
+  const meta = surahMeta(n);
+  if (!meta) { location.hash = "#/"; return; }
+  $app.innerHTML = `<p class="loading">সূরা ${esc(meta.bn)} লোড হচ্ছে…</p>${bottomNav("read")}`;
+  let data;
+  try { data = await loadSurah(n); }
+  catch (e) { $app.innerHTML = errorBox(`#/surah/${n}`) + bottomNav("read"); return; }
+  cur = { n, meta, data, intro: null, introTab: "bn", introOpen: true,
+          selectedId: params.get("word") || null, panelTab: "meaning", pickedLine: null };
+  const pages = meta.pages;
+  const pageText = pages.length > 1 ? `${bnNum(pages[0])}–${bnNum(pages[pages.length - 1])}` : bnNum(pages[0]);
+  $app.innerHTML = `
+  <header class="read-head">
+    <div class="head-row"><span class="small">আল-কুরআনুল কারীম · শব্দে চাপ দিলেই অর্থ-তাফসীর</span><span class="spacer"></span>
+    <a class="pill-link" href="#/">সূরা বেছে নিন</a>
+    <a class="pill-link gold" href="#/revision">রিভিশন (${bnNum(state.marks.length)})</a></div>
+    <h1>সূরা ${esc(meta.bn)}<span class="ar arabic" dir="rtl">${esc(meta.ar)}</span></h1>
+    <span class="crumb">আল-কুরআনুল কারীম ‹ রিওয়ায়াত হাফস ‹ সূরা ${esc(meta.bn)}</span>
+  </header>
+  <main class="wrap">
+    <p class="info-line">সূরা নম্বর <b>${bnNum(n)}</b> · পারা <b>${esc(String(meta.para).replace(/\d/g, (d) => BN[+d]))}</b> · মুসহাফের পৃষ্ঠা <b>${pageText}</b> · আয়াত <b>${bnNum(meta.ayahCount)}টি</b> · ${esc(meta.revelation)}</p>
+    ${prevNextHtml(n)}
+    ${smartNavHtml(n)}
+    <div id="intro-slot">${introHtml()}</div>
+    <div class="mode-toggle" role="group" aria-label="পড়ার ধাঁচ বেছে নিন">
+      <button class="tab ${state.readMode !== "ayah" ? "on" : ""}" data-readmode="tilawat">তিলাওয়াত ধাঁচ</button>
+      <button class="tab ${state.readMode === "ayah" ? "on" : ""}" data-readmode="ayah">আয়াত-অনুবাদ ধাঁচ</button>
+    </div>
+    <p class="hint">যে শব্দে আটকে যাবেন, তাতে চাপ দিন — নিচে অর্থ, অনুবাদ, তাফসীর, অভিধান ও ব্যাকরণ খুলবে।</p>
+    <div class="read-grid">
+      <div id="sheets">${sheetsHtml()}
+        <p class="hint">দাগ দেওয়া শব্দ সোনালি রঙে চিহ্নিত থাকে। অ্যাপ বন্ধ করে আবার খুললেও দাগ ও শেষ পড়া জায়গা থেকে যাবে।</p>
+      </div>
+      <div id="panel-slot"></div>
+    </div>
+    ${prevNextHtml(n)}
+  </main>${bottomNav("read")}`;
+  bindSmartNav(n);
+  document.querySelectorAll("[data-readmode]").forEach((b) =>
+    b.addEventListener("click", () => {
+      if (state.readMode === b.dataset.readmode) return;
+      state.readMode = b.dataset.readmode; saveState();
+      document.querySelectorAll("[data-readmode]").forEach((x) =>
+        x.classList.toggle("on", x.dataset.readmode === state.readMode));
+      const sheets = document.getElementById("sheets");
+      const hint = sheets.querySelector(".hint");
+      sheets.innerHTML = sheetsHtml() + (hint ? hint.outerHTML : "");
+      bindWords();
+    }));
+  bindWords();
+  renderPanel();
+  loadIntro(n).then((intro) => {
+    if (!cur || cur.n !== n) return;
+    cur.intro = intro;
+    if (intro.tawzihulMissing) cur.introTab = "ibnkathir";
+    refreshIntro();
+  }).catch(() => {
+    const slot = document.getElementById("intro-slot");
+    if (slot) slot.innerHTML = `<section class="card"><p class="hint">পরিচিতি লোড করা যায়নি। <button class="btn" onclick="location.reload()">আবার চেষ্টা করুন</button></p></section>`;
+  });
+  const ayahParam = parseNum(params.get("ayah"));
+  window.scrollTo(0, 0);
+  if (cur.selectedId) selectWord(cur.selectedId, false);
+  else if (ayahParam) {
+    const el = document.getElementById("ayah-" + ayahParam);
+    if (el) setTimeout(() => el.scrollIntoView({ block: "center" }), 60);
+  }
+}
+function refreshIntro() {
+  const slot = document.getElementById("intro-slot");
+  if (!slot) return;
+  slot.innerHTML = introHtml();
+  document.querySelectorAll("[data-introtab]").forEach((b) =>
+    b.addEventListener("click", () => { cur.introTab = b.dataset.introtab; refreshIntro(); }));
+  const t = document.getElementById("intro-toggle");
+  if (t) t.addEventListener("click", () => { cur.introOpen = !cur.introOpen; refreshIntro(); });
+}
+function bindWords() {
+  document.querySelectorAll("[data-word]").forEach((b) =>
+    b.addEventListener("click", () => selectWord(b.dataset.word, true)));
+}
+function findWord(wordId) {
+  if (!cur) return null;
+  for (const ayah of cur.data.ayahs)
+    for (const w of ayah.words) if (w.id === wordId) return { word: w, ayah };
+  return null;
+}
+function selectWord(wordId, openPanel) {
+  cur.selectedId = wordId;
+  cur.pickedLine = null;
+  state.lastWordId = wordId; saveState();
+  document.querySelectorAll("[data-word]").forEach((b) =>
+    b.classList.toggle("selected", b.dataset.word === wordId));
+  renderPanel(openPanel);
+}
+
+/* ---------- শব্দের প্যানেল ---------- */
+function bookLinesHtml(text, sourceName) {
+  return `<div class="book-text arabic" dir="rtl">${String(text).split("\n").filter((l) => l.trim())
+    .map((l) => `<span class="line" data-line="${esc(l)}" data-source="${esc(sourceName)}">${esc(l)}</span>`).join("")}</div>
+    <p class="hint">যে লাইনটুকু আপনার দরকার, তাতে চাপ দিন, তারপর «এই অর্থটা সেভ করুন» চাপুন। রিভিশনে শুধু ওইটুকুই দেখাবে।</p>`;
+}
+function renderPanel(openPanel = true) {
+  const slot = document.getElementById("panel-slot");
+  if (!slot || !cur) return;
+  const found = cur.selectedId ? findWord(cur.selectedId) : null;
+  if (!found) {
+    slot.innerHTML = `<section class="panel" aria-label="শব্দের বিবরণ">
+      <p class="hint">কোনো শব্দে চাপ দিলে এখানে তার অর্থ, অনুবাদ, তাফসীর, অভিধান ও ব্যাকরণ আসবে।</p></section>`;
+    return;
+  }
+  const { word, ayah } = found;
+  const mark = markOf(word.id);
+  const tabBtn = (key, label) =>
+    `<button class="tab ${cur.panelTab === key ? "on" : ""}" data-paneltab="${key}">${label}</button>`;
+  slot.innerHTML = `
+  ${openPanel ? `<button class="panel-backdrop" id="panel-backdrop" aria-label="শব্দের বিবরণ বন্ধ করুন"></button>` : ""}
+  <section class="panel ${openPanel ? "open" : ""}" id="word-panel" aria-label="শব্দের বিবরণ">
+    <div class="close-row"><span class="grip"></span>
+      <button class="btn" id="panel-close">বন্ধ করুন ✕</button></div>
+    <div class="panel-head">
+      <div class="grow">
+        <div class="panel-word arabic" dir="rtl">${esc(cleanArabic(word.arabic))}</div>
+        <p class="panel-meta">সূরা ${esc(cur.meta.bn)} · আয়াত ${bnNum(ayah.n)}${word.root ? ` · মূল ধাতু: <span class="root-letters">${esc(word.root)}</span>` : ""}</p>
+      </div>
+      <button class="btn gold" id="mark-toggle">${mark ? "দাগ তুলে নিন" : "দাগ দিয়ে রাখুন"}</button>
+    </div>
+    ${mark && mark.savedText ? `<div class="saved-box">
+      <b>সেভ করা অর্থ${mark.savedSource ? " (" + esc(mark.savedSource) + ")" : ""}:</b>
+      <div class="ar-text arabic" dir="rtl">${esc(mark.savedText)}</div>
+      <button class="btn" id="clear-saved">সেভ করা অর্থ মুছুন</button></div>` : ""}
+    <div class="note-row">
+      <input id="word-note" placeholder="নিজের নোট লিখুন (যেমন: কেন কঠিন লাগলো)" value="${esc(mark ? mark.note || "" : "")}">
+      <button class="btn primary" id="note-save">নোট রাখুন</button>
+    </div>
+    <div class="panel-tabs">${tabBtn("meaning", "শব্দার্থ")}${tabBtn("translation", "অনুবাদ")}${tabBtn("tafsir", "তাফসীর")}${tabBtn("dict", "অভিধান")}${tabBtn("irab", "ব্যাকরণ")}</div>
+    <div id="panel-body"></div>
+  </section>`;
+  const close = () => renderPanel(false);
+  const bd = document.getElementById("panel-backdrop");
+  if (bd) bd.addEventListener("click", close);
+  document.getElementById("panel-close").addEventListener("click", close);
+  document.querySelectorAll("[data-paneltab]").forEach((b) =>
+    b.addEventListener("click", () => { cur.panelTab = b.dataset.paneltab; renderPanel(true); }));
+  document.getElementById("mark-toggle").addEventListener("click", () => {
+    if (markOf(word.id)) {
+      state.marks = state.marks.filter((m) => m.wordId !== word.id);
+      toast("দাগ তুলে নেওয়া হলো।");
+    } else {
+      state.marks.push({ wordId: word.id, note: "", savedText: "", savedSource: "", createdAt: new Date().toISOString() });
+      toast(`«${cleanArabic(word.arabic)}» দাগ দিয়ে রাখা হলো। রিভিশন তালিকায় পাবেন।`);
+    }
+    saveState(); refreshSheets(); renderPanel(true);
+  });
+  document.getElementById("note-save").addEventListener("click", () => {
+    const note = document.getElementById("word-note").value.trim();
+    let m = markOf(word.id);
+    if (!m) { m = { wordId: word.id, note: "", savedText: "", savedSource: "", createdAt: new Date().toISOString() }; state.marks.push(m); }
+    m.note = note; saveState(); refreshSheets();
+    toast("নোট রাখা হলো। রিভিশন তালিকায় পাবেন।");
+    renderPanel(true);
+  });
+  const clearBtn = document.getElementById("clear-saved");
+  if (clearBtn) clearBtn.addEventListener("click", () => {
+    const m = markOf(word.id);
+    if (m) { m.savedText = ""; m.savedSource = ""; saveState(); }
+    renderPanel(true);
+  });
+  renderPanelBody(word, ayah);
+}
+function refreshSheets() {
+  const sheets = document.getElementById("sheets");
+  if (sheets && cur) {
+    const scrollY = window.scrollY;
+    sheets.innerHTML = sheetsHtml() +
+      `<p class="hint">দাগ দেওয়া শব্দ সোনালি রঙে চিহ্নিত থাকে। অ্যাপ বন্ধ করে আবার খুললেও দাগ ও শেষ পড়া জায়গা থেকে যাবে।</p>`;
+    bindWords();
+    window.scrollTo(0, scrollY);
+  }
+}
+function bindLines(body) {
+  body.querySelectorAll("[data-line]").forEach((el) =>
+    el.addEventListener("click", () => {
+      body.querySelectorAll("[data-line]").forEach((x) => x.classList.remove("picked"));
+      el.classList.add("picked");
+      cur.pickedLine = { text: el.dataset.line, source: el.dataset.source };
+      let btn = document.getElementById("save-line");
+      if (!btn) {
+        btn = document.createElement("button");
+        btn.id = "save-line"; btn.className = "btn primary"; btn.textContent = "এই অর্থটা সেভ করুন";
+        el.closest("#panel-body").appendChild(btn);
+        btn.addEventListener("click", () => {
+          if (!cur.pickedLine || !cur.selectedId) return;
+          let m = markOf(cur.selectedId);
+          if (!m) { m = { wordId: cur.selectedId, note: "", savedText: "", savedSource: "", createdAt: new Date().toISOString() }; state.marks.push(m); }
+          m.savedText = cur.pickedLine.text; m.savedSource = cur.pickedLine.source;
+          saveState(); refreshSheets();
+          toast("অর্থটা সেভ হয়ে গেল। রিভিশন তালিকায় শুধু এটাই আগে দেখাবে।");
+          renderPanel(true);
+        });
+      }
+      btn.scrollIntoView({ block: "nearest" });
+    }));
+}
+async function renderPanelBody(word, ayah) {
+  const body = document.getElementById("panel-body");
+  if (!body) return;
+  const tab = cur.panelTab;
+  if (tab === "meaning") {
+    body.innerHTML = `<p class="meaning">${esc(word.bn)}</p>
+      ${word.root ? `<p>মূল ধাতু: <span class="root-letters">${esc(word.root)}</span> থেকে এসেছে। অভিধানের মূল আরবি ইবারত দেখতে «অভিধান» ট্যাবে যান।</p>` : ""}`;
+  } else if (tab === "translation") {
+    body.innerHTML = `<p class="translation">${esc(ayah.translation)}</p>
+      <p class="source">${esc(cur.meta.translationNote || "")}</p>`;
+  } else if (tab === "irab") {
+    body.innerHTML = `<div class="irab arabic" dir="rtl">${esc(word.irab)}</div>`;
+  } else if (tab === "tafsir") {
+    body.innerHTML = `<p class="hint">তাফসীর লোড হচ্ছে…</p>`;
+    try {
+      const data = await loadTafsir(cur.n);
+      if (!cur || cur.selectedId !== word.id) return;
+      const entry = (data[String(ayah.n)] || {})[state.tafsirBook] || {};
+      const book = META.tafsirBooks.find((b) => b.key === state.tafsirBook);
+      body.innerHTML = `
+        <div class="tabs">${META.tafsirBooks.map((b) =>
+          `<button class="tab ${state.tafsirBook === b.key ? "gold-on" : ""}" data-tafsirbook="${b.key}">${esc(b.bn)}</button>`).join("")}</div>
+        ${entry.group ? `<p class="notice">এই তাফসীর ${esc(entry.group)} আয়াতের জন্য একসঙ্গে এসেছে।</p>` : ""}
+        ${entry.note ? `<p class="notice">${esc(entry.note)}</p>` : ""}
+        ${entry.text ? bookLinesHtml(entry.text, book.bn) : `<p class="hint">এই আয়াতের তাফসীর এই বইয়ে পাওয়া যায়নি।</p>`}
+        <p class="source">${esc(book.bn)}${entry.ref ? " · " + esc(entry.ref) : ""}${entry.url ? ` · <a href="${esc(entry.url)}" target="_blank" rel="noopener">শামেলায় আরও তাফসীর</a>` : ""}</p>`;
+      body.querySelectorAll("[data-tafsirbook]").forEach((b) =>
+        b.addEventListener("click", () => { state.tafsirBook = b.dataset.tafsirbook; saveState(); renderPanelBody(word, ayah); }));
+      bindLines(body);
+    } catch (e) {
+      body.innerHTML = `<p class="hint">তাফসীর লোড করা যায়নি। <button class="btn" id="tafsir-retry">আবার চেষ্টা করুন</button></p>`;
+      document.getElementById("tafsir-retry").addEventListener("click", () => renderPanelBody(word, ayah));
+    }
+  } else if (tab === "dict") {
+    body.innerHTML = `<p class="hint">অভিধান লোড হচ্ছে…</p>`;
+    try {
+      const entry = await loadDictEntry(word.lemma);
+      if (!cur || cur.selectedId !== word.id) return;
+      const book = META.dictBooks.find((b) => b.key === state.dictBook);
+      const cell = entry ? entry[state.dictBook] : null;
+      body.innerHTML = `
+        <div class="tabs">${META.dictBooks.map((b) =>
+          `<button class="tab ${state.dictBook === b.key ? "gold-on" : ""}" data-dictbook="${b.key}">${esc(b.bn)}</button>`).join("")}</div>
+        ${cell && cell.text ? bookLinesHtml(cell.text, book.bn)
+          : `<p class="hint">${esc((cell && cell.missing) || "এই বইয়ে এই শব্দের ভুক্তি পাওয়া যায়নি। অন্য অভিধান বেছে দেখুন।")}</p>`}
+        <p class="source">${esc(book.bn)}${cell && cell.ref ? " · " + esc(cell.ref) : ""}${cell && cell.url ? ` · <a href="${esc(cell.url)}" target="_blank" rel="noopener">শামেলায় দেখুন</a>` : ""}</p>`;
+      body.querySelectorAll("[data-dictbook]").forEach((b) =>
+        b.addEventListener("click", () => { state.dictBook = b.dataset.dictbook; saveState(); renderPanelBody(word, ayah); }));
+      bindLines(body);
+    } catch (e) {
+      body.innerHTML = `<p class="hint">অভিধান লোড করা যায়নি। <button class="btn" id="dict-retry">আবার চেষ্টা করুন</button></p>`;
+      document.getElementById("dict-retry").addEventListener("click", () => renderPanelBody(word, ayah));
+    }
+  }
+}
+
+/* ---------- রিভিশন ও ব্যাকআপ ---------- */
+async function renderRevision() {
+  $app.innerHTML = `<p class="loading">রিভিশন তালিকা লোড হচ্ছে…</p>${bottomNav("revision")}`;
+  const items = [];
+  for (const m of state.marks) {
+    const [s, a] = m.wordId.split(":").map(Number);
+    let word = null;
+    try {
+      const data = await loadSurah(s);
+      const ayah = data.ayahs.find((x) => x.n === a);
+      if (ayah) word = ayah.words.find((w) => w.id === m.wordId);
+    } catch (e) {}
+    items.push({ m, s, a, word });
+  }
+  $app.innerHTML = `
+  <header class="read-head">
+    <div class="head-row"><span class="small">আল-কুরআনুল কারীম</span><span class="spacer"></span>
+    <a class="pill-link" href="#/">হোম</a></div>
+    <h1>আমার ঘাটতির জায়গা — রিভিশন তালিকা</h1>
+  </header>
+  <main class="wrap">
+    <p class="info-line">দাগ দেওয়া শব্দ <b>${bnNum(state.marks.length)}টি</b> — সেভ করা অর্থই শুধু আগে দেখাচ্ছে</p>
+    <div class="backup-row">
+      <button class="btn primary" id="backup-export">ব্যাকআপ নিন (ফাইল নামান)</button>
+      <label class="btn" for="backup-file">ব্যাকআপ ফিরিয়ে আনুন</label>
+      <input type="file" id="backup-file" accept="application/json,.json" hidden>
+    </div>
+    ${items.length ? items.map(({ m, s, a, word }) => `
+      <div class="rev-item">
+        <div class="panel-head"><div class="grow">
+          <span class="ar-word arabic" dir="rtl">${esc(word ? cleanArabic(word.arabic) : m.wordId)}</span>
+          <span class="panel-meta"> · সূরা ${esc(surahMeta(s) ? surahMeta(s).bn : s)} · আয়াত ${bnNum(a)}</span>
+        </div><a href="#/surah/${s}?ayah=${a}&word=${encodeURIComponent(m.wordId)}">পড়তে যান ←</a></div>
+        ${m.savedText ? `<div class="saved-box"><b>সেভ করা অর্থ${m.savedSource ? " (" + esc(m.savedSource) + ")" : ""}:</b>
+          <div class="ar-text arabic" dir="rtl">${esc(m.savedText)}</div></div>`
+          : word ? `<p class="meaning">${esc(word.bn)}</p>` : ""}
+        ${m.note ? `<p>আমার নোট: ${esc(m.note)}</p>` : ""}
+      </div>`).join("")
+      : `<p class="hint">এখনো কোনো শব্দে দাগ দেওয়া হয়নি। পড়ার সময় কঠিন শব্দে চাপ দিয়ে «দাগ দিয়ে রাখুন» চাপুন।</p>`}
+  </main>${bottomNav("revision")}`;
+  document.getElementById("backup-export").addEventListener("click", () => {
+    const payload = { exportedAt: new Date().toISOString(), marks: state.marks, lastWordId: state.lastWordId };
+    const blob = new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mushaf-backup.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast("ব্যাকআপ ফাইল নেমে গেছে। যত্নে রেখে দিন।");
+  });
+  document.getElementById("backup-file").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!Array.isArray(data.marks)) throw new Error("bad");
+      state.marks = data.marks;
+      if (data.lastWordId) state.lastWordId = data.lastWordId;
+      saveState();
+      toast("ব্যাকআপ ফিরিয়ে আনা হলো।");
+      renderRevision();
+    } catch (err) {
+      toast("এই ফাইলটা ঠিক ব্যাকআপ ফাইল নয়।");
+    }
+  });
+  window.scrollTo(0, 0);
+}
+
+/* ---------- রাউটার ---------- */
+function route() {
+  const hash = location.hash || "#/";
+  const [path, query] = hash.slice(1).split("?");
+  const params = new URLSearchParams(query || "");
+  const parts = path.split("/").filter(Boolean);
+  if (parts[0] === "surah" && parts[1]) renderSurah(Math.min(114, Math.max(1, +parts[1] || 1)), params);
+  else if (parts[0] === "revision") renderRevision();
+  else renderHome();
+}
+(async function init() {
+  await loadState();
+  try {
+    META = await fetchJson("./data/surahs-meta.json");
+  } catch (e) {
+    $app.innerHTML = errorBox("#/");
+    return;
+  }
+  window.addEventListener("hashchange", route);
+  route();
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("../service-worker.js").catch(() => {});
+  }
+})();
