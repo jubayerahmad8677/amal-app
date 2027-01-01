@@ -257,3 +257,5 @@ body{background:#f2f7f2}
 .menu-btn{padding:7px 14px}
 #menu-slot{background:#eef6ef;border:1px solid #d8e8da;border-radius:14px;padding:12px;margin:10px 0}
 @media(max-width:560px){.surah-head.compact .compact-title{font-size:17px}.compact-mode .tab{padding:6px 11px}.surah-head.compact{gap:7px;padding:7px 9px}}
+/* বিসমিল্লাহ আলাদা লাইন, আয়াতের অংশ নয় */
+.bismillah{display:block;text-align:center;margin:6px 0 26px;padding-bottom:16px;border-bottom:1px solid #e3efe4}

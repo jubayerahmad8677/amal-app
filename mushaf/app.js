@@ -257,7 +257,7 @@ function sheetsHtml() {
   for (const [page, ayahs] of pages) {
     html += `<section class="sheet" aria-label="মুসহাফের পৃষ্ঠা ${bnNum(page)}">`;
     if (first && cur.n !== 1 && cur.n !== 9)
-      html += `<p class="bismillah arabic" dir="rtl">بِسْمِ <span class="allah">ٱللَّهِ</span> ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ</p><p class="bismillah-meaning">পরম করুণাময় ও অসীম দয়ালু আল্লাহর নামে</p>`;
+      html += `<p class="bismillah arabic" dir="rtl" aria-label="বিসমিল্লাহির রাহমানির রাহীম">بِسْمِ <span class="allah">ٱللَّهِ</span> ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ</p>`;
     first = false;
     if (state.readMode === "ayah") {
       for (const ayah of ayahs) {
