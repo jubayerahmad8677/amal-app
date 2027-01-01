@@ -173,6 +173,7 @@ a{color:var(--green)}
 :root[data-theme="night"] .fzcard .fzhead{color:#FCD34D}
 :root[data-theme="night"] .fzcard p{color:#FDE68A}
 /* ---------- হোমের ফজিলত ঘূর্ণন কার্ড ---------- */
+.hero .fzrot{margin:14px 0 0;background:rgba(255,255,255,.97);position:relative;z-index:1}
 .fzrot{background:var(--card);border:1.5px solid #FBBF24;border-radius:16px;box-shadow:0 4px 16px rgba(15,60,45,.07);padding:10px 14px;margin:14px 16px 0}
 .fzrot-top{display:flex;justify-content:space-between;align-items:center}
 .fzrot-tag{font-size:14px;font-weight:800;color:var(--amber)}
@@ -256,6 +257,11 @@ function today(){ return dk(new Date()); }
 var cfg = { sz:2, night:0, mean:1, uc:1, wake:1 };
 var done = {}, fav = {}, cnt = {}, days = {};
 var fzIdx = 0; var fzOpen = false;
+/* ফজিলত নিজে নিজে ঘুরবে: হোমে থাকলে প্রতি ৯ সেকেন্ডে পরেরটি (খোলা থাকলে থামবে) */
+setInterval(function(){
+  if(view!=='home' || fzOpen || document.hidden || !FZPOOL.length) return;
+  fzIdx = (fzIdx + 1) % FZPOOL.length; save(); keepScroll = true; render();
+}, 9000);
 var SZ = [1.7, 2, 2.4, 2.8];
 var view = 'home', seg = 'm', chap = 0, cur = null, curList = [], q = '', setOpen = false, nav = [];
 var QUICK = ['i3','i4','i5','i13','i14','i25'];
@@ -417,9 +423,7 @@ function home(){
   var h = '<header class="hero">' + MOSQUE +
     '<div class="herotop"><button class="ibtn hdots" data-a="menu" aria-label="মেনু">\u22ee</button></div>' +
     '<h1>সকাল-সন্ধ্যার আযকার</h1><div class="sub">শায়খ আহমাদুল্লাহ হাফি.-এর বই অনুযায়ী</div>' +
-    '<div class="stars">✦&nbsp;&nbsp;✦&nbsp;&nbsp;✦</div>' +
-    '<div class="quote">“অধিকহারে তোমার পালনকর্তাকে স্মরণ করবে। আর সকাল-সন্ধ্যায় তাঁর পবিত্রতা ও মহিমা ঘোষণা করবে।”</div>' +
-    '<div class="qsrc">— সূরা আলে ইমরান: ৪১</div></header>' +
+    homeFzCard() + '</header>' +
     '<div class="shortcuts">' +
       '<button class="sc" data-go="m"><span class="ic ic-y">' + svg('sunup') + '</span><span>সকাল</span></button>' +
       '<button class="sc" data-go="e"><span class="ic ic-b">' + svg('sundown') + '</span><span>সন্ধ্যা</span></button>' +
@@ -430,7 +434,6 @@ function home(){
     '<a class="card" href="mushaf/" style="text-decoration:none;color:inherit"><div class="row">' + hex('#0B4F3A', svg('book')) +
     '<div><h3>আল কুরআন</h3><p>পুরো কুরআন • তিলাওয়াত ধাঁচ ও আয়াত-অনুবাদ ধাঁচ • প্রতিটি শব্দের অর্থ, তাফসীর, অভিধান</p></div>' +
     '<div class="count"><b>১১৪টি</b><small>সূরা</small></div></div></a></div>' +
-    homeFzCard() +
     '<div class="sec"><div class="sec-h"><h2>আজকের আমল</h2><small>প্রতিদিনের তিনটি ভাগ</small></div>' +
     cardHTML('#0E7A5F', svg('sunup'), 'সকালের আযকার', 'ফজর থেকে সূর্য ওঠার পর পর্যন্ত', 21, md, 'm') +
     cardHTML('#0D9488', svg('sundown'), 'সন্ধ্যার আযকার', 'আসরের পর থেকে মাগরিব পর্যন্ত', 20, ed, 'e') +
