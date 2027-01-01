@@ -389,6 +389,21 @@ async function renderSurah(n, params) {
       bindWords();
     }));
   bindWords();
+  // সোয়াইপ: বাঁয়ে টানলে পরের সূরা, ডানে টানলে আগের সূরা (মুসহাফের মতো)
+  let touchX = null, touchY = null;
+  const sheetsEl = document.getElementById("sheets");
+  sheetsEl.addEventListener("touchstart", (e) => {
+    touchX = e.changedTouches[0].clientX; touchY = e.changedTouches[0].clientY;
+  }, { passive: true });
+  sheetsEl.addEventListener("touchend", (e) => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    const dy = e.changedTouches[0].clientY - touchY;
+    touchX = touchY = null;
+    if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (dx < 0 && n < 114) location.hash = `#/surah/${n + 1}`;
+    else if (dx > 0 && n > 1) location.hash = `#/surah/${n - 1}`;
+  }, { passive: true });
   renderPanel();
   loadIntro(n).then((intro) => {
     if (!cur || cur.n !== n) return;
