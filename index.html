@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>আমল ও মুসহাফ — সকাল-সন্ধ্যার যিকর ও কুরআন পড়া</title>
+<title>আমল ও আল কুরআন — সকাল-সন্ধ্যার যিকর ও কুরআন পড়া</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@400;600;700;800&family=Amiri+Quran&family=Amiri:wght@400;700&display=swap">
@@ -362,7 +362,7 @@ var MOSQUE = '<svg class="mosque" viewBox="0 0 480 120" preserveAspectRatio="xMi
 
 /* ===== নেভিগেশন ===== */
 function navbar(){
-  var tabs = [['home','হোম','home'],['azkar','আযকার','book'],['mushaf','মুসহাফ','book'],['bookmarks','বুকমার্ক','bmk'],['profile','প্রোফাইল','user']];
+  var tabs = [['home','হোম','home'],['azkar','আযকার','book'],['mushaf','আল কুরআন','book'],['bookmarks','বুকমার্ক','bmk'],['profile','প্রোফাইল','user']];
   var h = '<nav class="navbar">';
   tabs.forEach(function(t){
     var on = (view===t[0] || (view==='list'&&t[0]==='azkar') || (view==='read'&&t[0]==='azkar') || (view==='quick'&&t[0]==='home'));
@@ -427,9 +427,9 @@ function home(){
       '<button class="sc" data-go="q"><span class="ic ic-p">' + svg('bolt') + '</span><span>দ্রুত রুটিন</span></button>' +
     '</div>' +
     homeFzCard() +
-    '<div class="sec"><div class="sec-h"><h2>মুসহাফ পড়ুন</h2><small>শব্দে চাপ দিলেই অর্থ-তাফসীর</small></div>' +
+    '<div class="sec"><div class="sec-h"><h2>আল কুরআন</h2><small>শব্দে চাপ দিলেই অর্থ-তাফসীর</small></div>' +
     '<a class="card" href="mushaf/" style="text-decoration:none;color:inherit"><div class="row">' + hex('#0B4F3A', svg('book')) +
-    '<div><h3>মুসহাফ পড়া ও শব্দ-অভিধান</h3><p>পুরো কুরআন • তিলাওয়াত ধাঁচ ও আয়াত-অনুবাদ ধাঁচ • প্রতিটি শব্দের অর্থ, তাফসীর, অভিধান</p></div>' +
+    '<div><h3>আল কুরআন</h3><p>পুরো কুরআন • তিলাওয়াত ধাঁচ ও আয়াত-অনুবাদ ধাঁচ • প্রতিটি শব্দের অর্থ, তাফসীর, অভিধান</p></div>' +
     '<div class="count"><b>১১৪টি</b><small>সূরা</small></div></div></a></div>' +
     '<div class="sec"><div class="sec-h"><h2>আজকের আমল</h2><small>প্রতিদিনের তিনটি ভাগ</small></div>' +
     cardHTML('#0E7A5F', svg('sunup'), 'সকালের আযকার', 'ফজর থেকে সূর্য ওঠার পর পর্যন্ত', 21, md, 'm') +

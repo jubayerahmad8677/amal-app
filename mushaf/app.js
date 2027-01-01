@@ -88,7 +88,7 @@ function errorBox(retryHash) {
 function bottomNav(active) {
   const item = (hash, label, key) =>
     `<a href="${hash}" class="${active === key ? "on" : ""}">${label}</a>`;
-  return `<nav class="bottom-nav"><a href="../">আমল</a>${item("#/", "মুসহাফ হোম", "home")}${item("#/surah/1", "পড়ুন", "read")}${item("#/revision", `রিভিশন (${bnNum(state.marks.length)})`, "revision")}</nav>`;
+  return `<nav class="bottom-nav"><a href="../">আমল</a>${item("#/", "আল কুরআন", "home")}${item("#/surah/1", "পড়ুন", "read")}${item("#/revision", `রিভিশন (${bnNum(state.marks.length)})`, "revision")}</nav>`;
 }
 
 /* ---------- হোম ---------- */
