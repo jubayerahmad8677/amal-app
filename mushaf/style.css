@@ -295,3 +295,11 @@ html.panel-open,html.panel-open body{overflow:hidden!important;overscroll-behavi
   .panel .close-row{display:flex}
   .panel .grip{display:none}
 }
+
+/* পুরো আয়াতের দাগ */
+.ayah-marked-word{background:#fff3cd;box-shadow:0 0 0 3px #fff3cd;border-radius:6px}
+.ayah-marked-num{background:#f5c542!important;color:#5b4300!important}
+.ayah-block.ayah-marked{background:#fff8e1;border:1px solid #ecd9a0;border-radius:14px;padding:10px}
+.rev-item.ayah-marked{background:#fff8e1}
+.ayah-mark-box{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.ayah-mark-box .note-row{flex:1 1 100%}

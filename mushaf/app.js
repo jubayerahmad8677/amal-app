@@ -20,7 +20,7 @@ const ALLAH_RE = /ٱللَّه|اللَّه|لِلَّه|بِٱللَّه|وَٱ
 
 /* ---------- অবস্থা (ফোনে জমা) ---------- */
 const LS_KEY = "mushaf-state-v1";
-let state = { marks: [], lastWordId: null, dictBook: "wasit", tafsirBook: "ibnkathir", readMode: "tilawat", fontSize: 30 };
+let state = { marks: [], ayahMarks: [], lastWordId: null, dictBook: "wasit", tafsirBook: "ibnkathir", readMode: "tilawat", fontSize: 30 };
 function saveState() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {} }
 async function loadState() {
   try {
@@ -39,6 +39,8 @@ async function loadState() {
   saveState();
 }
 const markOf = (wordId) => state.marks.find((m) => m.wordId === wordId);
+const ayahMarkOf = (surah, ayah) => (state.ayahMarks || []).find((m) => m.surah === surah && m.ayah === ayah);
+const revCount = () => state.marks.length + (state.ayahMarks || []).length;
 function toast(msg) {
   document.querySelectorAll(".toast").forEach((t) => t.remove());
   const t = document.createElement("div");
@@ -88,7 +90,7 @@ function errorBox(retryHash) {
 function bottomNav(active) {
   const item = (hash, label, key) =>
     `<a href="${hash}" class="${active === key ? "on" : ""}">${label}</a>`;
-  return `<nav class="bottom-nav"><a href="../">আমল</a>${item("#/", "আল কুরআন", "home")}${item("#/surah/1", "পড়ুন", "read")}${item("#/revision", `রিভিশন (${bnNum(state.marks.length)})`, "revision")}</nav>`;
+  return `<nav class="bottom-nav"><a href="../">আমল</a>${item("#/", "আল কুরআন", "home")}${item("#/surah/1", "পড়ুন", "read")}${item("#/revision", `রিভিশন (${bnNum(revCount())})`, "revision")}</nav>`;
 }
 
 /* ---------- হোম ---------- */
@@ -141,7 +143,7 @@ function renderHome() {
   $app.innerHTML = `
   <header class="hero">
     <div class="head-row"><a class="pill-link" href="../">‹ আমল</a><span class="spacer"></span>
-    <a class="pill-link gold" href="#/revision">রিভিশন (${bnNum(state.marks.length)})</a></div>
+    <a class="pill-link gold" href="#/revision">রিভিশন (${bnNum(revCount())})</a></div>
     <h1>আল কুরআন</h1>
     <p class="hero-sub">১১৪টি সূরা · অনুবাদ, তাফসীর ও তেলাওয়াত</p>
     <div class="hero-search"><span class="search-icon">⌕</span>
@@ -253,6 +255,7 @@ function sheetsHtml() {
     pages.get(p).push(ayah);
   }
   const marked = new Set(state.marks.map((m) => m.wordId));
+  const ayahMarked = new Set((state.ayahMarks || []).filter((m) => m.surah === cur.n).map((m) => m.ayah));
   let first = true, prevAyah = null, html = "";
   for (const [page, ayahs] of pages) {
     html += `<section class="sheet" aria-label="মুসহাফের পৃষ্ঠা ${bnNum(page)}">`;
@@ -263,12 +266,12 @@ function sheetsHtml() {
       for (const ayah of ayahs) {
         if (prevAyah && ayah.juz && prevAyah.juz && ayah.juz !== prevAyah.juz)
           html += `<p class="mode-juz"><span class="juz-pill">الجزء · পারা ${bnNum(ayah.juz)} শুরু</span></p>`;
-        html += `<div class="ayah-block"><div class="mushaf arabic">`;
+        html += `<div class="ayah-block${ayahMarked.has(ayah.n) ? " ayah-marked" : ""}"><div class="mushaf arabic">`;
         for (const w of ayah.words) {
-          const cls = ["word", w.id === cur.selectedId ? "selected" : "", marked.has(w.id) ? "marked" : "", ALLAH_RE.test(w.arabic) ? "allah" : ""].join(" ");
+          const cls = ["word", w.id === cur.selectedId ? "selected" : "", marked.has(w.id) ? "marked" : "", ayahMarked.has(ayah.n) ? "ayah-marked-word" : "", ALLAH_RE.test(w.arabic) ? "allah" : ""].join(" ");
           html += `<span class="${cls}" data-word="${w.id}" role="button" tabindex="0" aria-label="${esc(cleanArabic(w.arabic))} — ${esc(w.bn)}">${esc(cleanArabic(w.arabic))}</span> `;
         }
-        html += `<span class="ayah-num" id="ayah-${ayah.n}" data-ayah="${ayah.n}" role="button" tabindex="0" title="অনুবাদ ও তাফসীর">${arNum(ayah.n)}</span></div>`;
+        html += `<span class="ayah-num${ayahMarked.has(ayah.n) ? " ayah-marked-num" : ""}" id="ayah-${ayah.n}" data-ayah="${ayah.n}" role="button" tabindex="0" title="অনুবাদ ও তাফসীর">${arNum(ayah.n)}</span></div>`;
         html += `<div class="ayah-actions"><span class="ayah-badge">${bnNum(ayah.n)}</span><span class="spacer"></span>
           <button type="button" class="tafsir-btn" data-tafsir-ayah="${ayah.n}">▤ তাফসীর</button></div>`;
         html += `<p class="ayah-trans"><span class="ayah-trans-num">আয়াত ${bnNum(ayah.n)}:</span> ${esc(ayah.translation || "")}</p>
@@ -284,11 +287,11 @@ function sheetsHtml() {
       for (const w of ayah.words) {
         const cls = ["word",
           w.id === cur.selectedId ? "selected" : "",
-          marked.has(w.id) ? "marked" : "",
+          marked.has(w.id) ? "marked" : "", ayahMarked.has(ayah.n) ? "ayah-marked-word" : "",
           ALLAH_RE.test(w.arabic) ? "allah" : ""].join(" ");
         html += `<span class="${cls}" data-word="${w.id}" role="button" tabindex="0" aria-label="${esc(cleanArabic(w.arabic))} — ${esc(w.bn)}">${esc(cleanArabic(w.arabic))}</span> `;
       }
-      html += `<span class="ayah-num" id="ayah-${ayah.n}" data-ayah="${ayah.n}" role="button" tabindex="0" title="অনুবাদ ও তাফসীর">${arNum(ayah.n)}</span> `;
+      html += `<span class="ayah-num${ayahMarked.has(ayah.n) ? " ayah-marked-num" : ""}" id="ayah-${ayah.n}" data-ayah="${ayah.n}" role="button" tabindex="0" title="অনুবাদ ও তাফসীর">${arNum(ayah.n)}</span> `;
       prevAyah = ayah;
     }
     html += `</div><p class="page-foot">— পৃষ্ঠা ${bnNum(page)} —</p></section>`;
@@ -329,7 +332,7 @@ async function renderSurah(n, params) {
         <div class="more-row">
           <button class="btn" id="intro-open-btn">সূরা পরিচিতি</button>
           <button class="btn" id="jump-open-btn">আয়াত / পৃষ্ঠা / পারায় যান</button>
-          <a class="pill-link dark gold" href="#/revision">রিভিশন (${bnNum(state.marks.length)})</a>
+          <a class="pill-link dark gold" href="#/revision">রিভিশন (${bnNum(revCount())})</a>
         </div>
         <div class="font-ctl" aria-label="অক্ষরের আকার">
           <button class="tab" id="font-down" aria-label="অক্ষর ছোট">অ−</button>
@@ -504,6 +507,15 @@ function renderPanel(openPanel = true) {
       <input id="word-note" placeholder="নিজের নোট লিখুন (যেমন: কেন কঠিন লাগলো)" value="${esc(mark ? mark.note || "" : "")}">
       <button class="btn primary" id="note-save">নোট রাখুন</button>
     </div>
+    <div class="ayah-mark-box">
+      <button class="btn gold" id="ayah-mark-toggle">${ayahMarkOf(cur.n, ayah.n) ? "পুরো আয়াতের দাগ তুলুন" : "পুরো আয়াতে দাগ দিন"}</button>
+      <button class="btn note-open" id="ayah-note-open">${ayahMarkOf(cur.n, ayah.n) && ayahMarkOf(cur.n, ayah.n).note ? "আয়াতের নোট দেখুন / বদলান" : "আয়াতের নোট লিখুন"}</button>
+      <div class="note-row" id="ayah-note-row" ${cur.ayahNoteOpen ? "" : "hidden"}>
+        <input id="ayah-note" placeholder="এই আয়াত নিয়ে নিজের নোট" value="${esc(ayahMarkOf(cur.n, ayah.n) ? ayahMarkOf(cur.n, ayah.n).note || "" : "")}">
+        <button class="btn primary" id="ayah-note-save">নোট রাখুন</button>
+        ${ayahMarkOf(cur.n, ayah.n) && ayahMarkOf(cur.n, ayah.n).note ? `<button class="btn" id="ayah-note-clear">নোট মুছুন</button>` : ""}
+      </div>
+    </div>
     <div class="panel-tabs">${tabBtn("meaning", "শব্দার্থ")}${tabBtn("translation", "অনুবাদ")}${tabBtn("tafsir", "তাফসীর")}${tabBtn("dict", "অভিধান")}${tabBtn("irab", "ব্যাকরণ")}</div>
     <div id="panel-body"></div>
   </section>`;
@@ -544,6 +556,34 @@ function renderPanel(openPanel = true) {
     const m = markOf(word.id);
     if (m) { m.savedText = ""; m.savedSource = ""; saveState(); }
     renderPanel(true);
+  });
+  document.getElementById("ayah-mark-toggle").addEventListener("click", () => {
+    if (!Array.isArray(state.ayahMarks)) state.ayahMarks = [];
+    if (ayahMarkOf(cur.n, ayah.n)) {
+      state.ayahMarks = state.ayahMarks.filter((m) => !(m.surah === cur.n && m.ayah === ayah.n));
+      toast("আয়াতের দাগ তুলে নেওয়া হলো।");
+    } else {
+      state.ayahMarks.push({ surah: cur.n, ayah: ayah.n, note: "", createdAt: new Date().toISOString() });
+      toast(`সূরা ${cur.meta.bn} আয়াত ${bnNum(ayah.n)} দাগ দিয়ে রাখা হলো। রিভিশন তালিকায় পাবেন।`);
+    }
+    saveState(); refreshSheets(); renderPanel(true);
+  });
+  document.getElementById("ayah-note-open").addEventListener("click", () => {
+    cur.ayahNoteOpen = !cur.ayahNoteOpen;
+    document.getElementById("ayah-note-row").hidden = !cur.ayahNoteOpen;
+    if (cur.ayahNoteOpen) document.getElementById("ayah-note").focus();
+  });
+  document.getElementById("ayah-note-save").addEventListener("click", () => {
+    if (!Array.isArray(state.ayahMarks)) state.ayahMarks = [];
+    let m = ayahMarkOf(cur.n, ayah.n);
+    if (!m) { m = { surah: cur.n, ayah: ayah.n, note: "", createdAt: new Date().toISOString() }; state.ayahMarks.push(m); }
+    m.note = document.getElementById("ayah-note").value.trim();
+    saveState(); refreshSheets(); toast("আয়াতের নোট রাখা হলো। রিভিশন তালিকায় পাবেন।"); renderPanel(true);
+  });
+  const anc = document.getElementById("ayah-note-clear");
+  if (anc) anc.addEventListener("click", () => {
+    const m = ayahMarkOf(cur.n, ayah.n); if (m) { m.note = ""; saveState(); }
+    toast("আয়াতের নোট মুছে দেওয়া হলো।"); renderPanel(true);
   });
   renderPanelBody(word, ayah);
 }
@@ -639,6 +679,12 @@ async function renderPanelBody(word, ayah) {
 /* ---------- রিভিশন ও ব্যাকআপ ---------- */
 async function renderRevision() {
   $app.innerHTML = `<p class="loading">রিভিশন তালিকা লোড হচ্ছে…</p>${bottomNav("revision")}`;
+  const ayahItems = [];
+  for (const m of (state.ayahMarks || [])) {
+    let ayah = null;
+    try { const data = await loadSurah(m.surah); ayah = data.ayahs.find((x) => x.n === m.ayah); } catch (e) {}
+    ayahItems.push({ m, ayah });
+  }
   const items = [];
   for (const m of state.marks) {
     const [s, a] = m.wordId.split(":").map(Number);
@@ -657,12 +703,22 @@ async function renderRevision() {
     <h1>আমার ঘাটতির জায়গা — রিভিশন তালিকা</h1>
   </header>
   <main class="wrap">
-    <p class="info-line">দাগ দেওয়া শব্দ <b>${bnNum(state.marks.length)}টি</b> — সেভ করা অর্থই শুধু আগে দেখাচ্ছে</p>
+    <p class="info-line">দাগ দেওয়া শব্দ <b>${bnNum(state.marks.length)}টি</b> · দাগ দেওয়া আয়াত <b>${bnNum((state.ayahMarks || []).length)}টি</b></p>
     <div class="backup-row">
       <button class="btn primary" id="backup-export">ব্যাকআপ নিন (ফাইল নামান)</button>
       <label class="btn" for="backup-file">ব্যাকআপ ফিরিয়ে আনুন</label>
       <input type="file" id="backup-file" accept="application/json,.json" hidden>
     </div>
+    ${ayahItems.map(({ m, ayah }) => `
+      <div class="rev-item ayah-marked">
+        <div class="panel-head"><div class="grow">
+          <b>পুরো আয়াত</b><span class="panel-meta"> · সূরা ${esc(surahMeta(m.surah) ? surahMeta(m.surah).bn : m.surah)} · আয়াত ${bnNum(m.ayah)}</span>
+        </div><a href="#/surah/${m.surah}?ayah=${m.ayah}">পড়তে যান ←</a></div>
+        ${ayah ? `<div class="ar-text arabic" dir="rtl">${ayah.words.map((w) => esc(cleanArabic(w.arabic))).join(" ")}</div>
+        <p class="ayah-trans">${esc(ayah.translation || "")}</p>` : ""}
+        ${m.note ? `<p>আমার নোট: ${esc(m.note)}</p>` : ""}
+        <button class="btn" data-ayah-unmark="${m.surah}:${m.ayah}">আয়াতের দাগ তুলুন</button>
+      </div>`).join("")}
     ${items.length ? items.map(({ m, s, a, word }) => `
       <div class="rev-item">
         <div class="panel-head"><div class="grow">
@@ -676,8 +732,13 @@ async function renderRevision() {
       </div>`).join("")
       : `<p class="hint">এখনো কোনো শব্দে দাগ দেওয়া হয়নি। পড়ার সময় কঠিন শব্দে চাপ দিয়ে «দাগ দিয়ে রাখুন» চাপুন।</p>`}
   </main>${bottomNav("revision")}`;
+  document.querySelectorAll("[data-ayah-unmark]").forEach((b) => b.addEventListener("click", () => {
+    const [s2, a2] = b.dataset.ayahUnmark.split(":").map(Number);
+    state.ayahMarks = (state.ayahMarks || []).filter((m) => !(m.surah === s2 && m.ayah === a2));
+    saveState(); toast("আয়াতের দাগ তুলে নেওয়া হলো।"); renderRevision();
+  }));
   document.getElementById("backup-export").addEventListener("click", () => {
-    const payload = { exportedAt: new Date().toISOString(), marks: state.marks, lastWordId: state.lastWordId };
+    const payload = { exportedAt: new Date().toISOString(), marks: state.marks, ayahMarks: state.ayahMarks || [], lastWordId: state.lastWordId };
     const blob = new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -692,7 +753,7 @@ async function renderRevision() {
     try {
       const data = JSON.parse(await file.text());
       if (!Array.isArray(data.marks)) throw new Error("bad");
-      state.marks = data.marks;
+      state.marks = data.marks; if (Array.isArray(data.ayahMarks)) state.ayahMarks = data.ayahMarks;
       if (data.lastWordId) state.lastWordId = data.lastWordId;
       saveState();
       toast("ব্যাকআপ ফিরিয়ে আনা হলো।");
