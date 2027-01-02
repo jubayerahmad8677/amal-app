@@ -101,7 +101,7 @@ const AUTO_SPEEDS = [
   { label: "মাঝারি", px: 28 },
   { label: "দ্রুত", px: 48 },
 ];
-const auto = { on: false, paused: false, raf: null, last: 0, acc: 0 };
+const auto = { on: false, paused: false, raf: null, last: 0, y: 0, vel: 0, maxY: 0, maxAt: 0 };
 function autoSpeedIdx() {
   const i = Number(state.autoSpeed);
   return Number.isInteger(i) && i >= 0 && i < AUTO_SPEEDS.length ? i : 0;
@@ -128,26 +128,39 @@ function updateAutoBtn() {
   if (slower) slower.disabled = autoSpeedIdx() === 0;
   if (faster) faster.disabled = autoSpeedIdx() === AUTO_SPEEDS.length - 1;
 }
+function autoMaxY(ts) {
+  /* প্রতি ফ্রেমে পাতার উচ্চতা মাপলে ঝাঁকুনি হয় — আধা সেকেন্ডে একবার মাপি */
+  if (!auto.maxAt || ts - auto.maxAt > 500) {
+    auto.maxY = document.documentElement.scrollHeight - window.innerHeight;
+    auto.maxAt = ts;
+  }
+  return auto.maxY;
+}
 function autoStep(ts) {
   if (!auto.on || auto.paused) return;
   if (!auto.last) auto.last = ts;
-  const dt = Math.min(100, ts - auto.last);
+  const dt = Math.min(50, ts - auto.last);
   auto.last = ts;
-  auto.acc += (AUTO_SPEEDS[autoSpeedIdx()].px * dt) / 1000;
-  const whole = Math.floor(auto.acc);
-  if (whole > 0) { auto.acc -= whole; window.scrollBy(0, whole); }
-  const maxY = document.documentElement.scrollHeight - window.innerHeight;
-  if (window.scrollY >= maxY - 2) {
+  /* গতি হঠাৎ না বেড়ে ধীরে ধীরে লক্ষ্য গতিতে ওঠে; অবস্থান ভগ্নাংশে রাখায়
+     প্রতি ফ্রেমে সমানভাবে এগোয়, ধাপে ধাপে ঝাঁকুনি হয় না */
+  const target = AUTO_SPEEDS[autoSpeedIdx()].px;
+  auto.vel += (target - auto.vel) * Math.min(1, dt / 220);
+  auto.y += (auto.vel * dt) / 1000;
+  const maxY = autoMaxY(ts);
+  if (auto.y >= maxY - 2) {
+    window.scrollTo(0, maxY);
     stopAuto();
     toast("সূরা শেষ — অটো স্ক্রল থামল।");
     return;
   }
+  window.scrollTo(0, auto.y);
   auto.raf = requestAnimationFrame(autoStep);
 }
 function startAuto() {
   const maxY = document.documentElement.scrollHeight - window.innerHeight;
   if (window.scrollY >= maxY - 2) { toast("সূরার শেষে আছেন — উপরে উঠে আবার চালান।"); return; }
-  auto.on = true; auto.paused = false; auto.last = 0; auto.acc = 0;
+  auto.on = true; auto.paused = false; auto.last = 0;
+  auto.y = window.scrollY; auto.vel = 0; auto.maxY = maxY; auto.maxAt = performance.now();
   cancelAnimationFrame(auto.raf);
   auto.raf = requestAnimationFrame(autoStep);
   updateAutoBtn();
@@ -193,9 +206,7 @@ function lastReadInfo() {
   const meta = surahMeta(s);
   return meta ? { s, a, meta } : null;
 }
-function renderHome() {
-  const lr = lastReadInfo();
-  const quick = [36, 32, 49, 1];
+function homeListHtml() {
   let listHtml = "";
   if (homeTab === "surah") {
     const q = homeQuery.trim();
@@ -230,6 +241,11 @@ function renderHome() {
     listHtml = `<div class="grid-list">${items.map((it) =>
       `<a class="grid-item" href="${it.href}">${it.title}<small>${it.sub}</small></a>`).join("")}</div>`;
   }
+  return listHtml;
+}
+function renderHome() {
+  const lr = lastReadInfo();
+  const quick = [36, 32, 49, 1];
   const tab = (key, label) =>
     `<button class="tab ${homeTab === key ? "on" : ""}" data-hometab="${key}">${label}</button>`;
   $app.innerHTML = `
@@ -252,22 +268,33 @@ function renderHome() {
         <button class="tab ${state.readMode === "ayah" ? "on" : ""}" data-homemode="ayah">অনুবাদ</button>
         <button class="tab ${state.readMode !== "ayah" ? "on" : ""}" data-homemode="tilawat">তেলাওয়াত</button>
       </div></div>
-    ${listHtml}
+    <div id="home-list">${homeListHtml()}</div>
     <section class="section"><h2>কুইক লিঙ্ক</h2>
       <div class="chips">${quick.map((n) => `<a class="chip" href="#/surah/${n}">সূরা ${esc(surahMeta(n).bn)}</a>`).join("")}</div>
     </section>
   </main>${bottomNav("home")}`;
+  /* ট্যাব/খোঁজে শুধু তালিকাটুকু বদলায় — পুরো পাতা আবার তৈরি হয় না,
+     তাই লেখার সময় ঝাঁকুনি বা ফোকাস হারানো হয় না */
+  const refreshHomeList = () => {
+    document.querySelectorAll("[data-hometab]").forEach((b) =>
+      b.classList.toggle("on", b.dataset.hometab === homeTab));
+    const list = document.getElementById("home-list");
+    if (list) list.innerHTML = homeListHtml();
+  };
   document.querySelectorAll("[data-hometab]").forEach((b) =>
-    b.addEventListener("click", () => { homeTab = b.dataset.hometab; renderHome(); }));
+    b.addEventListener("click", () => { homeTab = b.dataset.hometab; refreshHomeList(); }));
   document.querySelectorAll("[data-homemode]").forEach((b) =>
-    b.addEventListener("click", () => { state.readMode = b.dataset.homemode; saveState(); renderHome(); }));
+    b.addEventListener("click", () => {
+      state.readMode = b.dataset.homemode; saveState();
+      document.querySelectorAll("[data-homemode]").forEach((x) =>
+        x.classList.toggle("on", x.dataset.homemode === state.readMode));
+    }));
   const search = document.getElementById("home-search");
+  let searchTimer = null;
   search.addEventListener("input", () => {
     homeQuery = search.value; homeTab = "surah";
-    const pos = search.selectionStart;
-    renderHome();
-    const s2 = document.getElementById("home-search");
-    s2.focus(); s2.setSelectionRange(pos, pos);
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(refreshHomeList, 90);
   });
   window.scrollTo(0, 0);
 }
@@ -481,8 +508,19 @@ async function renderSurah(n, params) {
       document.querySelectorAll("[data-readmode]").forEach((x) =>
         x.classList.toggle("on", x.dataset.readmode === state.readMode));
       const sheets = document.getElementById("sheets");
+      /* ধাঁচ বদলালেও যে আয়াত পড়ছিলেন সেখানেই থাকুন, জায়গা হারাবেন না */
+      let anchorAyah = null;
+      for (const el of sheets.querySelectorAll("[data-ayah]")) {
+        if (el.getBoundingClientRect().bottom > 90) { anchorAyah = el.dataset.ayah; break; }
+      }
+      sheets.classList.add("sheets-swap");
       sheets.innerHTML = sheetsHtml();
       bindWords();
+      if (anchorAyah) {
+        const el = document.getElementById("ayah-" + anchorAyah);
+        if (el) window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 90);
+      }
+      requestAnimationFrame(() => sheets.classList.remove("sheets-swap"));
     }));
   bindWords();
   bindAutoScroll();
@@ -516,8 +554,16 @@ async function renderSurah(n, params) {
   if (cur.selectedId) selectWord(cur.selectedId, false);
   else if (ayahParam) {
     const el = document.getElementById("ayah-" + ayahParam);
-    if (el) setTimeout(() => el.scrollIntoView({ block: "center" }), 60);
+    if (el) setTimeout(() => el.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" }), 60);
   }
+  /* আগের/পরের সূরা ফাঁকে আগে থেকে নামিয়ে রাখি — সোয়াইপ বা বোতামে
+     গেলে অপেক্ষা ছাড়াই খুলবে */
+  const prefetch = () => {
+    if (n > 1) loadSurah(n - 1).catch(() => {});
+    if (n < 114) loadSurah(n + 1).catch(() => {});
+  };
+  if ("requestIdleCallback" in window) requestIdleCallback(prefetch, { timeout: 2500 });
+  else setTimeout(prefetch, 1200);
 }
 function refreshIntro() {
   const slot = document.getElementById("intro-slot");
@@ -529,20 +575,28 @@ function refreshIntro() {
   if (t) t.addEventListener("click", () => { cur.introOpen = !cur.introOpen; const slot2=document.getElementById("intro-slot"); if(slot2) slot2.hidden=!cur.introOpen; refreshIntro(); });
 }
 function bindWords() {
-  document.querySelectorAll("[data-word]").forEach((b) => {
-    b.addEventListener("click", () => selectWord(b.dataset.word, true));
-    b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectWord(b.dataset.word, true); } });
+  /* প্রতিটি শব্দে আলাদা শ্রোতা নয় — পাতায় একটাই শ্রোতা।
+     বড় সূরায় হাজার হাজার শব্দ থাকলেও চাপে দেরি হয় না। */
+  const sheets = document.getElementById("sheets");
+  if (!sheets || sheets.dataset.bound) return;
+  sheets.dataset.bound = "1";
+  const openAyah = (num, tab) => {
+    const ayah = cur.data.ayahs.find((a) => a.n === +num);
+    if (ayah && ayah.words[0]) { cur.panelTab = tab; selectWord(ayah.words[0].id, true); }
+  };
+  sheets.addEventListener("click", (e) => {
+    const tafsirBtn = e.target.closest("[data-tafsir-ayah]");
+    if (tafsirBtn) { openAyah(tafsirBtn.dataset.tafsirAyah, "tafsir"); return; }
+    const word = e.target.closest("[data-word]");
+    if (word) { selectWord(word.dataset.word, true); return; }
+    const ayahNum = e.target.closest("[data-ayah]");
+    if (ayahNum) openAyah(ayahNum.dataset.ayah, "translation");
   });
-  document.querySelectorAll("[data-ayah]").forEach((b) =>
-    b.addEventListener("click", () => {
-      const ayah = cur.data.ayahs.find((a) => a.n === +b.dataset.ayah);
-      if (ayah && ayah.words[0]) { cur.panelTab = "translation"; selectWord(ayah.words[0].id, true); }
-    }));
-  document.querySelectorAll("[data-tafsir-ayah]").forEach((b) =>
-    b.addEventListener("click", () => {
-      const ayah = cur.data.ayahs.find((a) => a.n === +b.dataset.tafsirAyah);
-      if (ayah && ayah.words[0]) { cur.panelTab = "tafsir"; selectWord(ayah.words[0].id, true); }
-    }));
+  sheets.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const word = e.target.closest("[data-word]");
+    if (word) { e.preventDefault(); selectWord(word.dataset.word, true); }
+  });
 }
 function findWord(wordId) {
   if (!cur) return null;
@@ -552,11 +606,17 @@ function findWord(wordId) {
 }
 function selectWord(wordId, openPanel) {
   if (openPanel) pauseAuto();
+  const prevSelected = cur.selectedId;
   cur.selectedId = wordId;
   cur.pickedLine = null;
   state.lastWordId = wordId; saveState();
-  document.querySelectorAll("[data-word]").forEach((b) =>
-    b.classList.toggle("selected", b.dataset.word === wordId));
+  /* সব শব্দ না ঘেঁটে শুধু আগের ও নতুন শব্দের রং বদলাই */
+  if (prevSelected && prevSelected !== wordId) {
+    const prev = document.querySelector(`[data-word="${CSS.escape(prevSelected)}"]`);
+    if (prev) prev.classList.remove("selected");
+  }
+  const next = document.querySelector(`[data-word="${CSS.escape(wordId)}"]`);
+  if (next) next.classList.add("selected");
   renderPanel(openPanel);
 }
 
@@ -566,7 +626,23 @@ function bookLinesHtml(text, sourceName) {
     .map((l) => `<span class="line" data-line="${esc(l)}" data-source="${esc(sourceName)}">${esc(l)}</span>`).join("")}</div>
     <p class="hint">যে লাইনটুকু আপনার দরকার, তাতে চাপ দিন, তারপর «এই অর্থটা সেভ করুন» চাপুন। রিভিশনে শুধু ওইটুকুই দেখাবে।</p>`;
 }
+const reducedMotion = () =>
+  window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let panelCloseTimer = null;
+function closePanel() {
+  const p = document.getElementById("word-panel");
+  const b = document.getElementById("panel-backdrop");
+  if (!p || reducedMotion()) { renderPanel(false); return; }
+  /* ধীরে নেমে যাওয়ার পর সরাই; এর মধ্যে আবার খুললে টাইমার বাতিল */
+  p.classList.remove("open");
+  if (b) b.classList.remove("show");
+  clearTimeout(panelCloseTimer);
+  panelCloseTimer = setTimeout(() => {
+    if (!document.querySelector("#word-panel.open")) renderPanel(false);
+  }, 330);
+}
 function renderPanel(openPanel = true) {
+  clearTimeout(panelCloseTimer);
   const slot = document.getElementById("panel-slot");
   if (!slot || !cur) return;
   const found = cur.selectedId ? findWord(cur.selectedId) : null;
@@ -576,14 +652,15 @@ function renderPanel(openPanel = true) {
       <p class="hint">কোনো শব্দে চাপ দিলে এখানে তার অর্থ, অনুবাদ, তাফসীর, অভিধান ও ব্যাকরণ আসবে।</p></section>`;
     return;
   }
+  const wasOpen = !!document.querySelector("#word-panel.open");
   document.documentElement.classList.toggle("panel-open", !!openPanel);
   const { word, ayah } = found;
   const mark = markOf(word.id);
   const tabBtn = (key, label) =>
     `<button class="tab ${cur.panelTab === key ? "on" : ""}" data-paneltab="${key}">${label}</button>`;
   slot.innerHTML = `
-  ${openPanel ? `<button class="panel-backdrop" id="panel-backdrop" aria-label="শব্দের বিবরণ বন্ধ করুন"></button>` : ""}
-  <section class="panel ${openPanel ? "open" : ""}" id="word-panel" aria-label="শব্দের বিবরণ">
+  ${openPanel ? `<button class="panel-backdrop ${wasOpen ? "show" : ""}" id="panel-backdrop" aria-label="শব্দের বিবরণ বন্ধ করুন"></button>` : ""}
+  <section class="panel ${openPanel && wasOpen ? "open" : ""}" id="word-panel" aria-label="শব্দের বিবরণ">
     <div class="close-row"><span class="grip"></span>
       <button class="btn" id="panel-close">বন্ধ করুন ✕</button></div>
     <div class="panel-head">
@@ -593,16 +670,22 @@ function renderPanel(openPanel = true) {
       </div>
       <button class="btn ${mark ? "danger" : "gold"}" id="mark-toggle">${mark ? "শব্দের দাগ মুছে ফেলুন" : "দাগ দিয়ে রাখুন"}</button>
     </div>
+    <div class="panel-tabs">${tabBtn("meaning", "শব্দার্থ")}${tabBtn("translation", "অনুবাদ")}${tabBtn("tafsir", "তাফসীর")}${tabBtn("dict", "অভিধান")}${tabBtn("irab", "ব্যাকরণ")}</div>
+    <div class="panel-scroll">
     ${mark && mark.savedText ? `<div class="saved-box">
       <b>সেভ করা অর্থ${mark.savedSource ? " (" + esc(mark.savedSource) + ")" : ""}:</b>
       <div class="ar-text arabic" dir="rtl">${esc(mark.savedText)}</div>
       <button class="btn danger" id="clear-saved">সেভ করা অর্থ মুছে ফেলুন</button></div>` : ""}
+    <div id="panel-body"></div>
+    </div>
+    <div class="panel-foot">
     <button class="btn note-open" id="note-open">${mark && mark.note ? "আমার নোট দেখুন / বদলান" : "নোট লিখুন"}</button>
     <div class="note-row" id="note-row" ${cur.noteOpen ? "" : "hidden"}>
       <input id="word-note" placeholder="নিজের নোট লিখুন (যেমন: কেন কঠিন লাগলো)" value="${esc(mark ? mark.note || "" : "")}">
       <button class="btn primary" id="note-save">নোট রাখুন</button>
       ${mark && mark.note ? `<button class="btn danger" id="note-clear">নোট মুছে ফেলুন</button>` : ""}
     </div>
+      <details class="panel-more"><summary>আয়াতের দাগ ও ★ বিশেষ আয়াত</summary>
     <div class="ayah-mark-box">
       <button class="btn ${ayahMarkOf(cur.n, ayah.n) ? "danger" : "gold"}" id="ayah-mark-toggle">${ayahMarkOf(cur.n, ayah.n) ? "আয়াতের দাগ মুছে ফেলুন" : "পুরো আয়াতে দাগ দিন"}</button>
       <button class="btn note-open" id="ayah-note-open">${ayahMarkOf(cur.n, ayah.n) && ayahMarkOf(cur.n, ayah.n).note ? "আয়াতের নোট দেখুন / বদলান" : "আয়াতের নোট লিখুন"}</button>
@@ -622,15 +705,33 @@ function renderPanel(openPanel = true) {
            <button class="btn danger" id="special-toggle">বিশেষ আয়াত থেকে মুছে ফেলুন</button>`
         : `<button class="btn gold" id="special-toggle">★ বিশেষ আয়াতে রাখুন</button>`}
     </div>
-    <div class="panel-tabs">${tabBtn("meaning", "শব্দার্থ")}${tabBtn("translation", "অনুবাদ")}${tabBtn("tafsir", "তাফসীর")}${tabBtn("dict", "অভিধান")}${tabBtn("irab", "ব্যাকরণ")}</div>
-    <div id="panel-body"></div>
+      </details>
+    </div>
   </section>`;
-  const close = () => renderPanel(false);
+  if (openPanel && !wasOpen) {
+    /* প্রথমে বন্ধ অবস্থায় বসিয়ে পরের ফ্রেমে খুলি — তবেই ধীরে ওঠার ভাব আসে */
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const p = document.getElementById("word-panel");
+      const b = document.getElementById("panel-backdrop");
+      if (p) p.classList.add("open");
+      if (b) b.classList.add("show");
+    }));
+  }
+  const close = () => closePanel();
   const bd = document.getElementById("panel-backdrop");
   if (bd) bd.addEventListener("click", close);
   document.getElementById("panel-close").addEventListener("click", close);
   document.querySelectorAll("[data-paneltab]").forEach((b) =>
-    b.addEventListener("click", () => { cur.panelTab = b.dataset.paneltab; renderPanel(true); }));
+    b.addEventListener("click", () => {
+      if (cur.panelTab === b.dataset.paneltab) return;
+      cur.panelTab = b.dataset.paneltab;
+      /* পুরো প্যানেল আবার না বানিয়ে শুধু ট্যাবের রং আর ভেতরের লেখা বদলাই */
+      document.querySelectorAll("[data-paneltab]").forEach((x) =>
+        x.classList.toggle("on", x.dataset.paneltab === cur.panelTab));
+      const scroller = document.querySelector(".panel-scroll");
+      if (scroller) scroller.scrollTop = 0;
+      renderPanelBody(word, ayah);
+    }));
   document.getElementById("mark-toggle").addEventListener("click", () => {
     if (markOf(word.id)) {
       state.marks = state.marks.filter((m) => m.wordId !== word.id);
@@ -723,13 +824,27 @@ function renderPanel(openPanel = true) {
   renderPanelBody(word, ayah);
 }
 function refreshSheets() {
+  /* দাগ/নোট বদলালে পুরো পাতা আবার না বানিয়ে শুধু রংগুলো মেলাই —
+     স্ক্রলের জায়গা এক চুলও নড়ে না */
   const sheets = document.getElementById("sheets");
-  if (sheets && cur) {
-    const scrollY = window.scrollY;
-    sheets.innerHTML = sheetsHtml();
-    bindWords();
-    window.scrollTo(0, scrollY);
-  }
+  if (!sheets || !cur) return;
+  const marked = new Set(state.marks.map((m) => m.wordId));
+  const ayahMarked = new Set((state.ayahMarks || []).filter((m) => m.surah === cur.n).map((m) => m.ayah));
+  const specialSet = new Set((state.specialAyahs || []).filter((m) => m.surah === cur.n).map((m) => m.ayah));
+  sheets.querySelectorAll("[data-word]").forEach((el) => {
+    el.classList.toggle("marked", marked.has(el.dataset.word));
+    el.classList.toggle("ayah-marked-word", ayahMarked.has(+el.dataset.word.split(":")[1]));
+  });
+  sheets.querySelectorAll("[data-ayah]").forEach((el) => {
+    const n = +el.dataset.ayah;
+    el.classList.toggle("ayah-marked-num", ayahMarked.has(n));
+    el.classList.toggle("ayah-special-num", specialSet.has(n));
+    const block = el.closest(".ayah-block");
+    if (block) {
+      block.classList.toggle("ayah-marked", ayahMarked.has(n));
+      block.classList.toggle("ayah-special", specialSet.has(n));
+    }
+  });
 }
 function bindLines(body) {
   body.querySelectorAll("[data-line]").forEach((el) =>
@@ -759,19 +874,32 @@ async function renderPanelBody(word, ayah) {
   const body = document.getElementById("panel-body");
   if (!body) return;
   const tab = cur.panelTab;
+  /* লেখা বদলানোর সময় আগের উচ্চতা ধরে রাখি, যাতে প্যানেল লাফ না দেয়;
+     নতুন লেখা হালকা মিলিয়ে (fade) আসে */
+  const prevH = body.offsetHeight;
+  if (prevH > 40) body.style.minHeight = prevH + "px";
+  const settle = () => {
+    body.classList.remove("body-fade");
+    void body.offsetWidth;
+    body.classList.add("body-fade");
+    requestAnimationFrame(() => { body.style.minHeight = ""; });
+  };
   if (tab === "meaning") {
     body.innerHTML = `<p class="meaning">${esc(word.bn)}</p>
       ${word.root ? `<p>মূল ধাতু: <span class="root-letters">${esc(word.root)}</span> থেকে এসেছে। অভিধানের মূল আরবি ইবারত দেখতে «অভিধান» ট্যাবে যান।</p>` : ""}`;
+    settle();
   } else if (tab === "translation") {
     body.innerHTML = `<p class="translation">${esc(ayah.translation)}</p>
       <p class="source">${esc(cur.meta.translationNote || "")}</p>`;
+    settle();
   } else if (tab === "irab") {
     body.innerHTML = `<div class="irab arabic" dir="rtl">${esc(word.irab)}</div>`;
+    settle();
   } else if (tab === "tafsir") {
     body.innerHTML = `<p class="hint">তাফসীর লোড হচ্ছে…</p>`;
     try {
       const data = await loadTafsir(cur.n);
-      if (!cur || cur.selectedId !== word.id) return;
+      if (!cur || cur.selectedId !== word.id || cur.panelTab !== tab) return;
       const entry = (data[String(ayah.n)] || {})[state.tafsirBook] || {};
       const book = META.tafsirBooks.find((b) => b.key === state.tafsirBook);
       body.innerHTML = `
@@ -784,6 +912,7 @@ async function renderPanelBody(word, ayah) {
       body.querySelectorAll("[data-tafsirbook]").forEach((b) =>
         b.addEventListener("click", () => { state.tafsirBook = b.dataset.tafsirbook; saveState(); renderPanelBody(word, ayah); }));
       bindLines(body);
+      settle();
     } catch (e) {
       body.innerHTML = `<p class="hint">তাফসীর লোড করা যায়নি। <button class="btn" id="tafsir-retry">আবার চেষ্টা করুন</button></p>`;
       document.getElementById("tafsir-retry").addEventListener("click", () => renderPanelBody(word, ayah));
@@ -792,7 +921,7 @@ async function renderPanelBody(word, ayah) {
     body.innerHTML = `<p class="hint">অভিধান লোড হচ্ছে…</p>`;
     try {
       const entry = await loadDictEntry(word.lemma);
-      if (!cur || cur.selectedId !== word.id) return;
+      if (!cur || cur.selectedId !== word.id || cur.panelTab !== tab) return;
       const book = META.dictBooks.find((b) => b.key === state.dictBook);
       const cell = entry ? entry[state.dictBook] : null;
       body.innerHTML = `
@@ -804,6 +933,7 @@ async function renderPanelBody(word, ayah) {
       body.querySelectorAll("[data-dictbook]").forEach((b) =>
         b.addEventListener("click", () => { state.dictBook = b.dataset.dictbook; saveState(); renderPanelBody(word, ayah); }));
       bindLines(body);
+      settle();
     } catch (e) {
       body.innerHTML = `<p class="hint">অভিধান লোড করা যায়নি। <button class="btn" id="dict-retry">আবার চেষ্টা করুন</button></p>`;
       document.getElementById("dict-retry").addEventListener("click", () => renderPanelBody(word, ayah));

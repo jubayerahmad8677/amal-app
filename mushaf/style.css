@@ -325,3 +325,85 @@ html.panel-open,html.panel-open body{overflow:hidden!important;overscroll-behavi
 #auto-speed-label{min-width:52px;text-align:center;font-size:14px;font-weight:700;color:#0a5c36}
 html.panel-open .auto-scroll{display:none}
 @media(min-width:1024px){.auto-scroll{left:20px;bottom:calc(72px + env(safe-area-inset-bottom))}html.panel-open .auto-scroll{display:flex}}
+
+/* শব্দ-প্যানেল ঠিক করা (v26): ট্যাব মাথার ঠিক নিচে সবসময় দেখা যাবে।
+   আগে দাগ/নোট/বিশেষ আয়াতের বাক্স ট্যাবের আগে থাকায় মোবাইলে
+   ট্যাব আর লেখা নিচে চাপা পড়ে যেত। এখন শুধু মাঝের লেখা স্ক্রল হয়,
+   মাথা-ট্যাব উপরে আর নোটের ঘর নিচে জায়গায় থাকে। */
+.panel-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:8px}
+.panel-scroll #panel-body{flex:none;overflow:visible;min-height:0}
+.panel-tabs{display:flex;flex-wrap:nowrap;gap:5px;overflow-x:auto;scrollbar-width:none;margin:8px 0;padding:2px 0;border-bottom:1px solid var(--border)}
+.panel-tabs::-webkit-scrollbar{display:none}
+.panel-tabs .tab{flex:1 0 auto;padding:8px 10px;font-size:14.5px;white-space:nowrap}
+.panel-word{font-size:34px;line-height:1.55;padding-top:0}
+.panel-meta{margin:2px 0 0}
+.panel-foot{border-top:1px solid var(--border);padding-top:8px;background:var(--surface)}
+.panel-foot .note-open{margin:0}
+.panel-foot .note-row{margin:8px 0 4px}
+.panel-more{margin-top:6px}
+.panel-more summary{cursor:pointer;font-weight:700;color:var(--accent);padding:6px 2px;list-style:none}
+.panel-more summary::-webkit-details-marker{display:none}
+.panel-more[open]{max-height:36dvh;overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:1023px){.panel{height:min(84dvh,84svh);max-height:84dvh}}
+
+/* ===== v27 স্মুথ: ঝাঁকুনি ছাড়া চলাচল ===== */
+html{scrollbar-gutter:stable;-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent}
+button,a,input,select,textarea{touch-action:manipulation}
+.tab,.btn,.chip,.pill-link,.pn,.tafsir-btn,.auto-main,.auto-speed button,.bottom-nav a,.surah-card,.grid-item{
+  transition:background-color .18s ease,color .18s ease,border-color .18s ease,transform .12s ease,opacity .18s ease}
+.tab:active,.btn:active,.chip:active,.pn:active,.tafsir-btn:active,.auto-main:active{transform:scale(.97)}
+.surah-card:active,.grid-item:active{transform:scale(.99)}
+.word{transition:background-color .15s ease,box-shadow .15s ease}
+.bottom-nav a{transition:background-color .2s ease}
+
+/* পাতা বদলালে হালকা মিলিয়ে আসে, লাফ দেয় না */
+@keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#app>*{animation:viewIn .28s ease both}
+#app>.bottom-nav,#app>.auto-scroll{animation:none}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.body-fade{animation:fadeIn .22s ease both}
+#menu-slot:not([hidden]),#jump-slot:not([hidden]),#intro-slot:not([hidden]){animation:fadeIn .25s ease both}
+.sheets-swap{opacity:.25}
+#sheets{transition:opacity .18s ease}
+
+/* লোডের জায়গা আগে থেকে ধরা — লেখা এলে পাতা লাফ দেয় না */
+.loading{min-height:55dvh;display:flex;align-items:center;justify-content:center}
+@keyframes loadPulse{0%,100%{opacity:.45}50%{opacity:1}}
+.loading{animation:loadPulse 1.4s ease-in-out infinite}
+
+/* বড় সূরায় স্ক্রল হালকা: পর্দার বাইরের পাতা/আয়াত আঁকা হয় না */
+.sheet{content-visibility:auto;contain-intrinsic-size:auto 900px}
+.ayah-block{content-visibility:auto;contain-intrinsic-size:auto 240px}
+.surah-card,.grid-item{content-visibility:auto;contain-intrinsic-size:auto 84px}
+
+/* শব্দ-প্যানেল: মোবাইলে নিচ থেকে ধীরে ওঠে, পিসিতে ডান থেকে আসে */
+.panel-backdrop{opacity:0;transition:opacity .3s ease}
+.panel-backdrop.show{opacity:1}
+.panel{will-change:transform;transition:transform .34s cubic-bezier(.32,.72,.24,1),visibility 0s linear .34s;visibility:hidden}
+.panel.open{visibility:visible;transition:transform .34s cubic-bezier(.32,.72,.24,1)}
+@media(max-width:1023px){
+  .panel{transform:translateY(105%)}
+  .panel.open{transform:translateY(0)}
+}
+@media(min-width:1024px){
+  .panel{transform:translateX(calc(100% + 24px))}
+  .panel.open{transform:translateX(0)}
+  /* প্যানেল বন্ধ থাকলে ফাঁকা ঘরটা জায়গা নেয় না */
+  .panel:not(.open){pointer-events:none}
+}
+.panel-scroll{scroll-behavior:smooth}
+.panel-tabs .tab{transition:background-color .18s ease,color .18s ease}
+
+/* টোস্ট ধীরে ওঠে */
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+.toast{animation:toastIn .25s ease both}
+
+/* যাঁরা নড়াচড়া কম চান, তাঁদের জন্য সব ভাব বন্ধ */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .panel{transform:none}
+}
+/* আগের display:none সরিয়ে স্লাইডের সুযোগ দেওয়া হলো */
+.panel:not(.open){display:flex;pointer-events:none}
+.panel-backdrop:not(.show){pointer-events:none}
