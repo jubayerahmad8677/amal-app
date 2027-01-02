@@ -79,6 +79,7 @@ function dictShardFor(lemma) {
 const loadSurah = (n) => fetchJson(`./data/surahs/${n}.json`);
 const loadIntro = (n) => fetchJson(`./data/intro/${n}.json`);
 const loadTafsir = (n) => fetchJson(`./data/tafsir/${n}.json`);
+const loadIrab = (n) => fetchJson(`./data/irab/${n}.json`);
 const loadDictEntry = async (lemma) => {
   const shard = String(dictShardFor(lemma)).padStart(2, "0");
   const data = await fetchJson(`./data/dict/shards/${shard}.json`);
@@ -629,18 +630,7 @@ function bookLinesHtml(text, sourceName) {
 const reducedMotion = () =>
   window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let panelCloseTimer = null;
-function closePanel() {
-  const p = document.getElementById("word-panel");
-  const b = document.getElementById("panel-backdrop");
-  if (!p || reducedMotion()) { renderPanel(false); return; }
-  /* ধীরে নেমে যাওয়ার পর সরাই; এর মধ্যে আবার খুললে টাইমার বাতিল */
-  p.classList.remove("open");
-  if (b) b.classList.remove("show");
-  clearTimeout(panelCloseTimer);
-  panelCloseTimer = setTimeout(() => {
-    if (!document.querySelector("#word-panel.open")) renderPanel(false);
-  }, 330);
-}
+function closePanel() { renderPanel(false); }
 function renderPanel(openPanel = true) {
   clearTimeout(panelCloseTimer);
   const slot = document.getElementById("panel-slot");
@@ -660,7 +650,7 @@ function renderPanel(openPanel = true) {
     `<button class="tab ${cur.panelTab === key ? "on" : ""}" data-paneltab="${key}">${label}</button>`;
   slot.innerHTML = `
   ${openPanel ? `<button class="panel-backdrop ${wasOpen ? "show" : ""}" id="panel-backdrop" aria-label="শব্দের বিবরণ বন্ধ করুন"></button>` : ""}
-  <section class="panel ${openPanel && wasOpen ? "open" : ""}" id="word-panel" aria-label="শব্দের বিবরণ">
+  <section class="panel ${openPanel ? "open" : ""}" id="word-panel" aria-label="শব্দের বিবরণ">
     <div class="close-row"><span class="grip"></span>
       <button class="btn" id="panel-close">বন্ধ করুন ✕</button></div>
     <div class="panel-head">
@@ -708,15 +698,6 @@ function renderPanel(openPanel = true) {
       </details>
     </div>
   </section>`;
-  if (openPanel && !wasOpen) {
-    /* প্রথমে বন্ধ অবস্থায় বসিয়ে পরের ফ্রেমে খুলি — তবেই ধীরে ওঠার ভাব আসে */
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const p = document.getElementById("word-panel");
-      const b = document.getElementById("panel-backdrop");
-      if (p) p.classList.add("open");
-      if (b) b.classList.add("show");
-    }));
-  }
   const close = () => closePanel();
   const bd = document.getElementById("panel-backdrop");
   if (bd) bd.addEventListener("click", close);
@@ -893,8 +874,27 @@ async function renderPanelBody(word, ayah) {
       <p class="source">${esc(cur.meta.translationNote || "")}</p>`;
     settle();
   } else if (tab === "irab") {
-    body.innerHTML = `<div class="irab arabic" dir="rtl">${esc(word.irab)}</div>`;
+    body.innerHTML = `<div class="irab arabic" dir="rtl">${esc(word.irab)}</div>
+      <p class="hint">বই থেকে ইরাব লোড হচ্ছে…</p>`;
     settle();
+    try {
+      const data = await loadIrab(cur.n);
+      if (!cur || cur.selectedId !== word.id || cur.panelTab !== tab) return;
+      const g = (data.groups || []).find((x) => ayah.n >= x.from && ayah.n <= x.to);
+      const bookName = "ইরাবুল কুরআন ওয়া বায়ানুহু — মুহয়িদ্দীন দারবীশ";
+      body.innerHTML = `<div class="irab arabic" dir="rtl">${esc(word.irab)}</div>
+        <h3 class="irab-book-title">বইয়ের ইরাব</h3>
+        ${g && g.from !== g.to ? `<p class="notice">এই ইরাব ${bnNum(g.from)}–${bnNum(g.to)} আয়াতের জন্য একসঙ্গে এসেছে।</p>` : ""}
+        ${g ? bookLinesHtml(g.text, bookName)
+            : `<p class="hint">এই আয়াতের ইরাব বইয়ে পাওয়া যায়নি। উপরের সংক্ষিপ্ত ইরাব দেখুন।</p>`}
+        <p class="source">${esc(bookName)}${g && g.ref ? " · " + esc(g.ref) : ""}${g && g.url ? ` · <a href="${esc(g.url)}" target="_blank" rel="noopener">শামেলায় দেখুন</a>` : ""}</p>`;
+      bindLines(body);
+      settle();
+    } catch (e) {
+      body.innerHTML = `<div class="irab arabic" dir="rtl">${esc(word.irab)}</div>
+        <p class="hint">বইয়ের ইরাব লোড করা যায়নি। <button class="btn" id="irab-retry">আবার চেষ্টা করুন</button></p>`;
+      document.getElementById("irab-retry").addEventListener("click", () => renderPanelBody(word, ayah));
+    }
   } else if (tab === "tafsir") {
     body.innerHTML = `<p class="hint">তাফসীর লোড হচ্ছে…</p>`;
     try {
