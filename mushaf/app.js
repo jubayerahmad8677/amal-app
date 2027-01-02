@@ -20,7 +20,7 @@ const ALLAH_RE = /ٱللَّه|اللَّه|لِلَّه|بِٱللَّه|وَٱ
 
 /* ---------- অবস্থা (ফোনে জমা) ---------- */
 const LS_KEY = "mushaf-state-v1";
-let state = { marks: [], ayahMarks: [], specialAyahs: [], lastWordId: null, dictBook: "wasit", tafsirBook: "ibnkathir", readMode: "tilawat", fontSize: 30 };
+let state = { marks: [], ayahMarks: [], specialAyahs: [], lastWordId: null, dictBook: "wasit", tafsirBook: "ibnkathir", readMode: "tilawat", fontSize: 30, autoSpeed: 0 };
 function saveState() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {} }
 async function loadState() {
   try {
@@ -93,6 +93,97 @@ function bottomNav(active) {
     `<a href="${hash}" class="${active === key ? "on" : ""}">${label}</a>`;
   return `<nav class="bottom-nav"><a href="../">আমল</a>${item("#/", "আল কুরআন", "home")}${item("#/surah/1", "পড়ুন", "read")}${item("#/special", `বিশেষ আয়াত (${bnNum((state.specialAyahs || []).length)})`, "special")}${item("#/revision", `রিভিশন (${bnNum(revCount())})`, "revision")}</nav>`;
 }
+
+
+/* ---------- অটো স্ক্রল (ধীরে ধীরে নিজে নিজে উপরে ওঠা) ---------- */
+const AUTO_SPEEDS = [
+  { label: "ধীরে", px: 14 },
+  { label: "মাঝারি", px: 28 },
+  { label: "দ্রুত", px: 48 },
+];
+const auto = { on: false, paused: false, raf: null, last: 0, acc: 0 };
+function autoSpeedIdx() {
+  const i = Number(state.autoSpeed);
+  return Number.isInteger(i) && i >= 0 && i < AUTO_SPEEDS.length ? i : 0;
+}
+function autoScrollHtml() {
+  return `<div class="auto-scroll" id="auto-scroll" role="group" aria-label="অটো স্ক্রল">
+    <button type="button" class="auto-main" id="auto-toggle">▶ অটো স্ক্রল</button>
+    <span class="auto-speed">
+      <button type="button" id="auto-slower" aria-label="গতি কমান">−</button>
+      <span id="auto-speed-label">${AUTO_SPEEDS[autoSpeedIdx()].label}</span>
+      <button type="button" id="auto-faster" aria-label="গতি বাড়ান">+</button>
+    </span>
+  </div>`;
+}
+function updateAutoBtn() {
+  const btn = document.getElementById("auto-toggle");
+  const label = document.getElementById("auto-speed-label");
+  if (label) label.textContent = AUTO_SPEEDS[autoSpeedIdx()].label;
+  if (!btn) return;
+  btn.textContent = !auto.on ? "▶ অটো স্ক্রল" : auto.paused ? "▶ আবার চালান" : "⏸ থামান";
+  btn.classList.toggle("running", auto.on && !auto.paused);
+  const slower = document.getElementById("auto-slower");
+  const faster = document.getElementById("auto-faster");
+  if (slower) slower.disabled = autoSpeedIdx() === 0;
+  if (faster) faster.disabled = autoSpeedIdx() === AUTO_SPEEDS.length - 1;
+}
+function autoStep(ts) {
+  if (!auto.on || auto.paused) return;
+  if (!auto.last) auto.last = ts;
+  const dt = Math.min(100, ts - auto.last);
+  auto.last = ts;
+  auto.acc += (AUTO_SPEEDS[autoSpeedIdx()].px * dt) / 1000;
+  const whole = Math.floor(auto.acc);
+  if (whole > 0) { auto.acc -= whole; window.scrollBy(0, whole); }
+  const maxY = document.documentElement.scrollHeight - window.innerHeight;
+  if (window.scrollY >= maxY - 2) {
+    stopAuto();
+    toast("সূরা শেষ — অটো স্ক্রল থামল।");
+    return;
+  }
+  auto.raf = requestAnimationFrame(autoStep);
+}
+function startAuto() {
+  const maxY = document.documentElement.scrollHeight - window.innerHeight;
+  if (window.scrollY >= maxY - 2) { toast("সূরার শেষে আছেন — উপরে উঠে আবার চালান।"); return; }
+  auto.on = true; auto.paused = false; auto.last = 0; auto.acc = 0;
+  cancelAnimationFrame(auto.raf);
+  auto.raf = requestAnimationFrame(autoStep);
+  updateAutoBtn();
+}
+function pauseAuto() {
+  if (!auto.on || auto.paused) return;
+  auto.paused = true;
+  cancelAnimationFrame(auto.raf);
+  updateAutoBtn();
+}
+function stopAuto() {
+  auto.on = false; auto.paused = false;
+  cancelAnimationFrame(auto.raf);
+  updateAutoBtn();
+}
+function bindAutoScroll() {
+  const btn = document.getElementById("auto-toggle");
+  if (!btn) return;
+  btn.addEventListener("click", () => {
+    if (!auto.on || auto.paused) startAuto();
+    else pauseAuto();
+  });
+  const setSpeed = (d) => {
+    state.autoSpeed = Math.min(AUTO_SPEEDS.length - 1, Math.max(0, autoSpeedIdx() + d));
+    saveState(); updateAutoBtn();
+  };
+  document.getElementById("auto-slower").addEventListener("click", () => setSpeed(-1));
+  document.getElementById("auto-faster").addEventListener("click", () => setSpeed(1));
+  updateAutoBtn();
+}
+/* হাতে টানলে / চাকা ঘোরালে অটো স্ক্রল থেমে যাবে */
+window.addEventListener("wheel", () => pauseAuto(), { passive: true });
+window.addEventListener("touchmove", (e) => {
+  if (!e.target.closest || !e.target.closest(".panel")) pauseAuto();
+}, { passive: true });
+document.addEventListener("visibilitychange", () => { if (document.hidden) pauseAuto(); });
 
 /* ---------- হোম ---------- */
 let homeTab = "surah", homeQuery = "";
@@ -362,7 +453,7 @@ async function renderSurah(n, params) {
     ${prevNextHtml(n)}
       </div>
     </div>
-  </main>${bottomNav("read")}`;
+  </main>${autoScrollHtml()}${bottomNav("read")}`;
   bindSmartNav(n);
   document.getElementById("menu-btn").addEventListener("click", (e) => {
     const el = document.getElementById("menu-slot"); el.hidden = !el.hidden;
@@ -394,6 +485,7 @@ async function renderSurah(n, params) {
       bindWords();
     }));
   bindWords();
+  bindAutoScroll();
   // সোয়াইপ: বাঁয়ে টানলে পরের সূরা, ডানে টানলে আগের সূরা (মুসহাফের মতো)
   let touchX = null, touchY = null;
   const sheetsEl = document.getElementById("sheets");
@@ -459,6 +551,7 @@ function findWord(wordId) {
   return null;
 }
 function selectWord(wordId, openPanel) {
+  if (openPanel) pauseAuto();
   cur.selectedId = wordId;
   cur.pickedLine = null;
   state.lastWordId = wordId; saveState();
@@ -892,6 +985,7 @@ async function renderSpecial() {
 
 /* ---------- রাউটার ---------- */
 function route() {
+  stopAuto();
   const hash = location.hash || "#/";
   const [path, query] = hash.slice(1).split("?");
   const params = new URLSearchParams(query || "");
